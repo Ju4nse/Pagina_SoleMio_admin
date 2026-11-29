@@ -1,139 +1,17 @@
 <!DOCTYPE html>
-<html lang="es" data-theme="light">
+<html lang="es">
 <head>
 <meta charset="UTF-8">
-<!-- Google tag (gtag.js) — no se carga en navegadores de admin
-     (marcados con localStorage 'solemio-no-analytics' por esAdmin()) -->
-<script>
-  (function () {
-    try { if (localStorage.getItem('solemio-no-analytics') === '1') return; } catch (e) {}
-    var s = document.createElement('script');
-    s.async = true;
-    s.src = 'https://www.googletagmanager.com/gtag/js?id=G-388BR5RWM5';
-    document.head.appendChild(s);
-    window.dataLayer = window.dataLayer || [];
-    window.gtag = function () { dataLayer.push(arguments); };
-    gtag('js', new Date());
-    gtag('config', 'G-388BR5RWM5');
-  })();
-</script>
-<script>
-  // Evita el "flash" de tema claro antes de aplicar el tema guardado
-  (function () {
-    try {
-      var t = localStorage.getItem('solemio-theme') || 'light';
-      document.documentElement.setAttribute('data-theme', t);
-    } catch (e) {}
-  })();
-</script>
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>SoleMio — Lencería</title>
-<meta name="description" content="SoleMio — Lencería en Tandil. Mirá el catálogo completo y encontrá tu talle.">
-<link rel="canonical" href="https://solemiocatalogo.juansegundofrias.workers.dev/landing.html">
-<meta property="og:type" content="website">
-<meta property="og:site_name" content="SoleMio">
-<meta property="og:title" content="SoleMio — Lencería en Tandil">
-<meta property="og:description" content="Lencería y corsetería en Tandil. Mirá el catálogo completo y encontrá tu talle.">
-<meta property="og:url" content="https://solemiocatalogo.juansegundofrias.workers.dev/landing.html">
-<meta property="og:image" content="https://solemiocatalogo.juansegundofrias.workers.dev/img/hero.webp">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="SoleMio — Lencería en Tandil">
-<meta name="twitter:description" content="Lencería y corsetería en Tandil. Mirá el catálogo completo y encontrá tu talle.">
-<meta name="twitter:image" content="https://solemiocatalogo.juansegundofrias.workers.dev/img/hero.webp">
-<link rel="icon" type="image/png" href="img/logo.png">
-<link rel="preload" as="image" href="img/hero.webp">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;1,9..40,300&family=Bodoni+Moda:ital,opsz,wght@0,6..96,400;0,6..96,500;0,6..96,600;1,6..96,400&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/shared.css">
-<link rel="stylesheet" href="css/site.css">
-<link rel="stylesheet" href="css/catalogo.css">
-<link rel="stylesheet" href="css/landing.css">
+<!-- La página de inicio ahora vive en "/" (index.html). Esta dirección
+     queda solo para no romper links viejos: en Cloudflare la redirige
+     _redirects con un 301; esto es el respaldo (y lo que se ve en local). -->
+<meta http-equiv="refresh" content="0; url=./">
+<link rel="canonical" href="https://solemiotandil.com.ar/">
+<meta name="robots" content="noindex, follow">
+<title>SoleMio</title>
+<script>window.location.replace('./' + location.search + location.hash);</script>
 </head>
 <body>
-
-<!-- TOPBAR (contenido inyectado por topbar.js, igual en todas las páginas) -->
-<header class="topbar site-header-topbar" id="topbar-slot"></header>
-
-<!-- HERO -->
-<section class="hero">
-  <div class="hero-inner">
-    <div class="hero-copy">
-      <span class="eyebrow">Lencería &amp; Corsetería · Tandil</span>
-      <h1><span>La mejor lencería</span> <span>de Tandil,</span> <span>al mejor precio</span></h1>
-      <p class="hero-sub">
-        Calidad y variedad de talles a precios que te cierran. Te ayudamos
-        a encontrar lo tuyo, con el catálogo siempre actualizado.
-      </p>
-      <div class="hero-actions">
-        <button class="btn primary hero-btn" onclick="verCatalogo()">Ver catálogo</button>
-        <a class="btn hero-btn" href="contacto.html">Contacto</a>
-      </div>
-    </div>
-    <div class="hero-visual">
-      <div class="frame hero-frame">
-        <img src="img/hero.webp" alt="SoleMio" fetchpriority="high"
-             onerror="this.style.display='none';this.nextElementSibling.style.display='block'">
-        <img src="img/logo.png" alt="SoleMio" class="hero-frame-logo" style="display:none">
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- ESENCIA -->
-<section class="essence">
-  <div class="essence-inner">
-    <span class="eyebrow">Quiénes somos</span>
-    <p class="essence-text">
-      En SoleMio te ayudamos a encontrar el talle que realmente te
-      queda bien, con atención personalizada y una amplia variedad de 
-      productos disponibles. Mantenemos el catálogo actualizado día a día.
-    </p>
-    <blockquote class="essence-quote">
-      "Buscamos que cada clienta encuentre lo que necesita, acompañando con la calidad que necesita"
-    </blockquote>
-    <div class="essence-stats">
-      <div>
-        <span class="essence-stat-title">Atención personalizada</span>
-        <span class="essence-stat-sub">Asesoramiento en cada visita</span>
-      </div>
-      <div>
-        <span class="essence-stat-title">Multimarca</span>
-        <span class="essence-stat-sub">Amplia variedad de marcas</span>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- DESTACADOS -->
-<section class="destacados">
-  <div class="destacados-inner">
-    <div class="destacados-hd">
-      <span class="eyebrow">Nuestra selección</span>
-      <a href="#" onclick="verCatalogo();return false;" class="destacados-link">Ver catálogo completo →</a>
-    </div>
-    <h2 class="destacados-title">Destacados</h2>
-    <div id="destacados-grid" class="destacados-grid">
-      <div class="empty">Cargando destacados…</div>
-    </div>
-  </div>
-</section>
-
-<!-- CTA VISITA -->
-<section class="visit-cta">
-  <div class="visit-cta-inner">
-    <span class="eyebrow">Visitanos</span>
-    <h2>Tacuari 33, Tandil</h2>
-    <p>Te atendemos con reserva previa — coordiná tu horario por WhatsApp antes de pasar, así te esperamos como corresponde.</p>
-    <div class="visit-cta-actions">
-      <a class="btn primary" href="https://wa.me/542494003595" target="_blank" rel="noopener">WhatsApp</a>
-      <a class="btn" href="https://www.instagram.com/solemio.tandil/" target="_blank" rel="noopener">Instagram</a>
-    </div>
-  </div>
-</section>
-
-<footer class="site-footer" id="footer-slot"></footer>
-
-<script type="module" src="js/landing.js"></script>
+  <p>Redirigiendo al <a href="./">inicio de SoleMio</a>…</p>
 </body>
 </html>

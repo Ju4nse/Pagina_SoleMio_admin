@@ -10,6 +10,8 @@ import { renderTopbar }       from './topbar.js';
 import { renderFooter }       from './footer.js';
 import { initAlertasPedidos } from './pedidos-alertas.js';
 import { subirFotoProducto }  from './subir-foto.js';
+import { renderTarjetaProducto, nombreLegible, marcaLegible } from './tarjeta-producto.js';
+import { datosSEOProducto, resolverImagen } from './producto-datos.js';
 
 /* ================================================================
    CONTACTO / REDES
@@ -46,10 +48,6 @@ function fmtARS(n) {
   return '$\u202F' + Math.round(n).toLocaleString('es-AR');
 }
 
-function resolverImagen(p) {
-  return p.imagen_custom || p.imagen_scraper || p.imagen || '';
-}
-
 function getProductoId() {
   return new URLSearchParams(location.search).get('id');
 }
@@ -79,40 +77,63 @@ function applyRole() {
 
 
 /* ================================================================
-   SEO — el <title> y las meta tags del HTML son un fallback genérico
-   (ver producto.html): acá se pisan con los datos reales apenas se
-   conoce el producto. Ayuda a la pestaña del navegador y a Google
-   (que sí ejecuta JS al indexar), pero NO a crawlers que no corren JS
-   como el que arma la vista previa de un link en WhatsApp — para eso
-   haría falta armar la página en el servidor, que este sitio (100%
-   estático) no hace.
+   SEO — Los datos (título, descripción, canonical, datos para Google)
+   salen de datosSEOProducto() en producto-datos.js. En el sitio
+   publicado el Worker de Cloudflare ya los pone en el HTML antes de
+   mandarlo (así los ve también la vista previa de WhatsApp, que no
+   ejecuta JS); acá se vuelven a aplicar igual, para la versión local y
+   para cuando se navega sin recargar.
    ================================================================ */
-function actualizarMetaSEO(p) {
-  const nombre = p.marca ? `${p.nombre} — ${p.marca}` : p.nombre;
-  document.title = `${nombre} | SoleMio`;
 
-  const descripcion = `${nombre} — SoleMio, lencería y corsetería en Tandil.`;
-  const imagen = resolverImagen(p);
+/* Etiqueta <link>/<meta> del <head>: la actualiza si ya existe, si no la crea */
+function tagHead(selector, crear) {
+  let el = document.head.querySelector(selector);
+  if (!el) { el = crear(); document.head.appendChild(el); }
+  return el;
+}
+
+function actualizarMetaSEO(p) {
+  const seo = datosSEOProducto(p);
+  document.title = seo.titulo;
 
   const setMeta = (selector, contenido) => {
     const el = document.querySelector(selector);
     if (el) el.setAttribute('content', contenido);
   };
-  setMeta('meta[name="description"]', descripcion);
-  setMeta('meta[property="og:title"]', nombre);
-  setMeta('meta[property="og:description"]', descripcion);
-  setMeta('meta[name="twitter:title"]', nombre);
-  setMeta('meta[name="twitter:description"]', descripcion);
-  if (imagen) {
-    setMeta('meta[property="og:image"]', imagen);
-    setMeta('meta[name="twitter:image"]', imagen);
+  setMeta('meta[name="description"]', seo.descripcion);
+  setMeta('meta[property="og:title"]', seo.nombre);
+  setMeta('meta[property="og:description"]', seo.descripcion);
+  setMeta('meta[name="twitter:title"]', seo.nombre);
+  setMeta('meta[name="twitter:description"]', seo.descripcion);
+  setMeta('meta[property="og:url"]', seo.url);
+  if (seo.imagen) {
+    setMeta('meta[property="og:image"]', seo.imagen);
+    setMeta('meta[name="twitter:image"]', seo.imagen);
   }
+
+  // Por si antes se había marcado "no encontrado" (noindex) en esta carga
+  document.head.querySelector('meta[name="robots"]')?.remove();
+
+  // Cada ficha es su propia página para Google: /producto?id=<código>
+  // (la dirección que sirve Cloudflare sin redirigir).
+  tagHead('link[rel="canonical"]', () => Object.assign(document.createElement('link'), { rel: 'canonical' })).href = seo.url;
+
+  tagHead('script#datos-producto', () => {
+    const el = document.createElement('script');
+    el.type = 'application/ld+json';
+    el.id = 'datos-producto';
+    return el;
+  }).textContent = JSON.stringify(seo.jsonLd);
 }
 
 /* ================================================================
    RENDER
    ================================================================ */
 function renderNoEncontrado() {
+  // Sin esto Google indexaría "Producto no encontrado" como una página
+  // más (la respuesta es 200, porque el producto se busca con JS).
+  tagHead('meta[name="robots"]', () => Object.assign(document.createElement('meta'), { name: 'robots' }))
+    .setAttribute('content', 'noindex');
   document.getElementById('producto-content').innerHTML = `
     <div class="empty">
       <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
@@ -120,9 +141,17 @@ function renderNoEncontrado() {
       </svg>
       Producto no encontrado
       <div style="margin-top:1rem">
-        <a class="btn ghost" href="catalogo.html">← Volver al catálogo</a>
+        <a class="btn ghost" href="catalogo.html">Volver al catálogo</a>
       </div>
     </div>`;
+}
+
+/* Link de WhatsApp con el mensaje ya escrito, código incluido: así la
+   consulta llega con el producto identificado sin que la clienta tenga
+   que copiarlo. */
+function linkConsultaWhatsApp(p) {
+  const texto = `Hola! Quería consultar por ${nombreLegible(p.nombre, p.marca)} (código ${p.id}).`;
+  return `${CONTACTO.whatsapp}?text=${encodeURIComponent(texto)}`;
 }
 
 function renderProducto(p, prev, next, similares) {
@@ -138,41 +167,26 @@ function renderProducto(p, prev, next, similares) {
   document.getElementById('producto-content').innerHTML = `
     <nav class="breadcrumb">
       <a href="catalogo.html">Catálogo</a>
-      ${p.marca ? `<span>/</span><a href="catalogo.html">${p.marca}</a>` : ''}
-      <span>/</span><span class="breadcrumb-current">${p.nombre}</span>
+      ${p.marca ? `<span>/</span><a href="catalogo.html">${marcaLegible(p.marca)}</a>` : ''}
+      <span>/</span><span class="breadcrumb-current">${nombreLegible(p.nombre, p.marca)}</span>
     </nav>
 
     <div class="product-box">
 
       <div class="product-media">
         <div id="galeria-container">${renderGaleria()}</div>
-
-        <div class="social-row">
-          <a class="icon-btn" href="${CONTACTO.whatsapp}" target="_blank" rel="noopener" title="Consultar por WhatsApp" aria-label="WhatsApp">
-            <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
-            </svg>
-          </a>
-          <a class="icon-btn" href="${CONTACTO.instagram}" target="_blank" rel="noopener" title="Ver en Instagram" aria-label="Instagram">
-            <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="3" y="3" width="18" height="18" rx="5"/>
-              <circle cx="12" cy="12" r="4"/>
-              <circle cx="17.2" cy="6.8" r="0.6" fill="currentColor" stroke="none"/>
-            </svg>
-          </a>
-        </div>
       </div>
 
       <div class="product-info">
-        ${p.marca ? `<div class="eyebrow">${p.marca}</div>` : ''}
-        <h1 class="view-name">${p.nombre}</h1>
+        ${p.marca ? `<div class="view-marca">${marcaLegible(p.marca)}</div>` : ''}
+        <h1 class="view-name">${nombreLegible(p.nombre, p.marca)}</h1>
 
         <div class="product-meta-row">
-          <span class="meta-code">ID: ${p.id}</span>
+          <span class="meta-code">Código ${p.id}</span>
           ${esProductoNuevo(p) ? `<span class="badge nuevo">Nuevo</span>` : ''}
           ${badgeStock ? `<span class="badge ${enStock ? 'stock' : 'nostock'}">${badgeStock}</span>` : ''}
-          ${!p.disponible && isAdmin() ? `<span class="badge" style="background:var(--red-bg);color:var(--red)">No disponible</span>` : ''}
-          ${p.imagen_custom && isAdmin() ? `<span class="badge" style="background:var(--blue-bg,#e8f0fe);color:var(--blue,#1a73e8)">Foto custom</span>` : ''}
+          ${!p.disponible && isAdmin() ? `<span class="badge nostock">No disponible</span>` : ''}
+          ${p.imagen_custom && isAdmin() ? `<span class="badge info">Foto custom</span>` : ''}
         </div>
 
         <div class="view-price" id="view-price">${fmtARS(precioMostrado())}</div>
@@ -180,7 +194,13 @@ function renderProducto(p, prev, next, similares) {
         <div id="selector-compra-container">${renderSelectorCompra()}</div>
 
         <div class="product-actions">
-          <a class="btn ghost" href="catalogo.html">← Volver al catálogo</a>
+          <a class="btn" href="${linkConsultaWhatsApp(p)}" target="_blank" rel="noopener">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
+            </svg>
+            Consultar por WhatsApp
+          </a>
+          <a class="btn ghost" href="${CONTACTO.instagram}" target="_blank" rel="noopener">Ver en Instagram</a>
           ${isAdmin() ? `<button class="btn primary" onclick="openProdModal()">${ICON.edit} Editar</button>` : ''}
         </div>
 
@@ -201,6 +221,14 @@ function renderProducto(p, prev, next, similares) {
    de siempre (imagen_custom/imagen_scraper/imagen), para no perder
    nada en productos que todavía no tienen galería cargada.
    ================================================================ */
+/* Texto alternativo de las fotos: el nombre del producto (así aparecen
+   en Google Imágenes y los lectores de pantalla dicen qué se ve). */
+function altFotoProducto(i) {
+  if (!productoActual) return '';
+  const nombre = nombreLegible(productoActual.nombre, productoActual.marca).replace(/"/g, '&quot;');
+  return fotosProducto.length > 1 ? `${nombre}, foto ${i + 1} de ${fotosProducto.length}` : nombre;
+}
+
 function renderGaleria() {
   if (!fotosProducto.length) {
     return `<div class="view-img-ph">${ICON.shoe}</div>`;
@@ -214,7 +242,7 @@ function renderGaleria() {
       <!-- <button>, no <div>: se alcanza con Tab y abre con Enter/Espacio. -->
       <button type="button" class="product-photo" onclick="abrirZoomUI()" aria-label="Ver foto más grande"
            ontouchstart="onGaleriaTouchStartUI(event)" ontouchend="onGaleriaTouchEndUI(event)">
-        <img src="${url}" alt=""
+        <img src="${url}" alt="${altFotoProducto(indiceFotoActual)}"
              onerror="this.closest('.product-photo-wrap').style.display='none'; document.getElementById('galeria-fallback').style.display='flex'">
       </button>
       ${multiple ? `
@@ -304,7 +332,7 @@ function renderZoomModal() {
         <button type="button" class="zoom-flecha zoom-flecha-izq" onclick="moverGaleriaUI(-1)" aria-label="Foto anterior">
           <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
         </button>` : ''}
-      <img src="${url}" class="zoom-img" alt=""
+      <img src="${url}" class="zoom-img" alt="${altFotoProducto(indiceFotoActual)}"
            ontouchstart="onGaleriaTouchStartUI(event)" ontouchend="onGaleriaTouchEndUI(event)">
       ${multiple ? `
         <button type="button" class="zoom-flecha zoom-flecha-der" onclick="moverGaleriaUI(1)" aria-label="Foto siguiente">
@@ -405,30 +433,32 @@ function renderSelectorCompra() {
   return `
     <div class="selector-compra">
       ${talles.length ? `
-        <div class="attr-group">
-          <span class="attr-label">Talle</span>
+        <div class="attr-group" role="group" aria-label="Talle">
+          <span class="attr-label">Talle${selTalle ? `: <strong>${selTalle}</strong>` : ''}</span>
           ${talles.map(t => `
-            <button type="button" class="attr-tag selector-chip ${selTalle === t ? 'selected' : ''}"
+            <button type="button" class="attr-tag selector-chip talle-chip ${selTalle === t ? 'selected' : ''}"
+              aria-pressed="${selTalle === t}"
               onclick="seleccionarTalleUI(&quot;${t.replace(/"/g, '&quot;')}&quot;)">${t}</button>
           `).join('')}
         </div>` : ''}
       ${colores.length ? `
-        <div class="attr-group">
-          <span class="attr-label">Color</span>
+        <div class="attr-group" role="group" aria-label="Color">
+          <span class="attr-label">Color${selColor ? `: <strong>${nombreLegible(selColor)}</strong>` : ''}</span>
           ${colores.map(c => {
             const hex = hexDeColor(c);
             return `
               <button type="button" class="color-tag selector-chip ${selColor === c ? 'selected' : ''}"
+                aria-pressed="${selColor === c}"
                 onclick="seleccionarColorUI(&quot;${c.replace(/"/g, '&quot;')}&quot;)">
-                <span class="color-dot ${hex ? '' : 'color-dot-generic'}" style="${hex ? `background:${hex}` : ''}"></span>${c}
+                <span class="color-dot ${hex ? '' : 'color-dot-generic'}" style="${hex ? `background:${hex}` : ''}"></span>${nombreLegible(c)}
               </button>`;
           }).join('')}
         </div>` : ''}
       <div class="selector-compra-actions">
-        <div class="qty-stepper">
-          <button type="button" class="btn-qty" onclick="cambiarCantidadSelectorUI(-1)" aria-label="Restar una unidad">−</button>
-          <span id="selector-cantidad" aria-live="polite" aria-atomic="true">${cantidadSel}</span>
-          <button type="button" class="btn-qty" onclick="cambiarCantidadSelectorUI(1)" aria-label="Sumar una unidad">+</button>
+        <div class="qty-stepper" role="group" aria-label="Cantidad">
+          <button type="button" class="btn-qty" onclick="cambiarCantidadSelectorUI(-1)" aria-label="Uno menos">−</button>
+          <span id="selector-cantidad" aria-live="polite">${cantidadSel}</span>
+          <button type="button" class="btn-qty" onclick="cambiarCantidadSelectorUI(1)" aria-label="Uno más">+</button>
         </div>
         <button type="button" class="btn primary" onclick="agregarAlCarritoDesdeProductoUI()">Agregar al carrito</button>
       </div>
@@ -497,12 +527,12 @@ function renderPrevNextStrip(prev, next) {
       ${prev
         ? `<a class="prod-nav-link prod-nav-prev" href="producto.html?id=${encodeURIComponent(prev.id)}">
              <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
-             <span>${prev.nombre}</span>
+             <span>${nombreLegible(prev.nombre, prev.marca)}</span>
            </a>`
         : `<span></span>`}
       ${next
         ? `<a class="prod-nav-link prod-nav-next" href="producto.html?id=${encodeURIComponent(next.id)}">
-             <span>${next.nombre}</span>
+             <span>${nombreLegible(next.nombre, next.marca)}</span>
              <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
            </a>`
         : `<span></span>`}
@@ -514,27 +544,15 @@ function renderSimilares(marca, lista) {
 
   return `
     <section class="similares-section">
-      <h2 class="similares-title">Más de ${marca}</h2>
+      <h2 class="similares-title">Más de ${marcaLegible(marca)}</h2>
       <div class="prod-grid">
         ${lista.map(p => {
-          const img      = resolverImagen(p);
-          const enStock  = p.stock === true || p.stock === 'in stock';
-          return `
-          <a class="prod-card" href="producto.html?id=${encodeURIComponent(p.id)}">
-            ${img
-              ? `<img class="prod-thumb" src="${img}" alt="${p.nombre}" loading="lazy"
-                    onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">`
-              : ''}
-            <div class="prod-thumb-ph" style="${img ? 'display:none' : ''}">${ICON.shoe}</div>
-            <div class="prod-body">
-              <div class="prod-name">${p.nombre}</div>
-              <div class="prod-price">${fmtARS(Math.round((p.precio || 0) * 1.5))}</div>
-              <div class="prod-badges">
-                ${esProductoNuevo(p) ? `<span class="badge nuevo">Nuevo</span>` : ''}
-                ${isAdmin() ? `<span class="badge ${enStock ? 'stock' : 'nostock'}">${enStock ? 'En stock' : 'Sin stock'}</span>` : ''}
-              </div>
-            </div>
-          </a>`;
+          if (!isAdmin()) return renderTarjetaProducto(p);
+          const enStock = p.stock === true || p.stock === 'in stock';
+          return renderTarjetaProducto(p, {
+            badges: `<span class="badge ${enStock ? 'stock' : 'nostock'}">${enStock ? 'En stock' : 'Sin stock'}</span>`,
+            acciones: '',
+          });
         }).join('')}
       </div>
     </section>`;

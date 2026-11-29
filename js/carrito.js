@@ -11,6 +11,7 @@
 import { sb } from './supabase-client.js';
 import { ICON, anunciar, prepararContenedorAvisos, autoCerrarAviso, quitarAviso, redibujarConFoco } from './theme.js';
 import { esc } from './html.js';
+import { nombreLegible } from './texto.js';
 
 const CARRITO_KEY      = 'solemio-carrito';
 const MIS_PEDIDOS_KEY  = 'solemio-mis-pedidos';
@@ -185,7 +186,7 @@ function mostrarToastAgregado(nombre) {
     <div class="carrito-toast-icon">✓</div>
     <div class="carrito-toast-body">
       <div class="carrito-toast-titulo">Producto agregado a tu pedido</div>
-      <div class="carrito-toast-nombre">${esc(nombre)}</div>
+      <div class="carrito-toast-nombre">${esc(nombreLegible(nombre))}</div>
     </div>
     <a class="btn sm primary" href="carrito.html">Ver pedido</a>
     <button type="button" class="carrito-toast-cerrar" onclick="cerrarToastCarritoUI('${id}')" aria-label="Cerrar">✕</button>`;
@@ -194,7 +195,7 @@ function mostrarToastAgregado(nombre) {
 
   requestAnimationFrame(() => toastEl.classList.add('open'));
 
-  anunciar(`Producto agregado a tu pedido: ${nombre}. Acciones disponibles.`);
+  anunciar(`Producto agregado a tu pedido: ${nombreLegible(nombre)}. Acciones disponibles.`);
   // 6 s (antes 4) y en pausa mientras el mouse o el foco están encima.
   autoCerrarAviso(toastEl, 6000, () => cerrarToast(id));
 }
@@ -298,25 +299,25 @@ function renderDrawerBody() {
         <div class="carrito-item">
           <div class="carrito-item-img">
             ${g.imagen
-              ? `<img src="${esc(g.imagen)}" alt="${esc(g.nombre)}"
+              ? `<img src="${esc(g.imagen)}" alt="${esc(nombreLegible(g.nombre))}"
                    onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
                  <div class="carrito-item-img-ph" style="display:none">${ICON.shoe}</div>`
               : `<div class="carrito-item-img-ph">${ICON.shoe}</div>`}
           </div>
           <div class="carrito-item-info">
-            <div class="carrito-item-nombre">${esc(g.nombre)}</div>
-            <div class="carrito-item-attrs">${[g.talle, g.color].filter(Boolean).map(esc).join(' · ') || '&nbsp;'}</div>
+            <div class="carrito-item-nombre">${esc(nombreLegible(g.nombre))}</div>
+            <div class="carrito-item-attrs">${[g.talle && `Talle ${esc(g.talle)}`, g.color && esc(nombreLegible(g.color))].filter(Boolean).join(', ') || '&nbsp;'}</div>
             <div class="carrito-item-precio">${fmtARS(g.precioUnitario)} c/u</div>
           </div>
           <div class="carrito-item-qty">
             <button type="button" class="btn-qty" onclick="cambiarCantidadDrawerUI([${g.idxs}],-1)"
-                    aria-label="Restar una unidad de ${esc(g.nombre)}" data-foco="menos-${g.idxs[0]}">−</button>
+                    aria-label="Restar una unidad de ${esc(nombreLegible(g.nombre))}" data-foco="menos-${g.idxs[0]}">−</button>
             <span>${g.cantidad}</span>
             <button type="button" class="btn-qty" onclick="cambiarCantidadDrawerUI([${g.idxs}],1)"
-                    aria-label="Sumar una unidad de ${esc(g.nombre)}" data-foco="mas-${g.idxs[0]}">+</button>
+                    aria-label="Sumar una unidad de ${esc(nombreLegible(g.nombre))}" data-foco="mas-${g.idxs[0]}">+</button>
           </div>
           <button type="button" class="btn-quitar-item" onclick="quitarItemDrawerUI([${g.idxs}])"
-                  aria-label="Quitar ${esc(g.nombre)} del pedido" title="Quitar" data-foco="quitar-${g.idxs[0]}">✕</button>
+                  aria-label="Quitar ${esc(nombreLegible(g.nombre))} del pedido" title="Quitar" data-foco="quitar-${g.idxs[0]}">✕</button>
         </div>
       `).join('')}
     </div>
@@ -370,7 +371,7 @@ function cambiarCantidadDrawer(idxs, delta) {
   const ultimo  = idxs[idxs.length - 1];
   if (!items[ultimo]) return;
 
-  const nombre = items[ultimo].nombre;
+  const nombre = nombreLegible(items[ultimo].nombre);
   if (delta < 0 && items[ultimo].cantidad <= 1) {
     quitarItem(ultimo);
     anunciar(`${nombre}: quitado del pedido`);

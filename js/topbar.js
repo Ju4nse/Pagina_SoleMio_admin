@@ -35,8 +35,11 @@
    ahí con ?account=1.
    ================================================================ */
 
+// ancho / alto de img/logo-wordmark.png (1706 × 287)
+const LOGO_PROPORCION = 1706 / 287;
+
 const NAV_ITEMS = [
-  { href: 'landing.html',       label: 'Inicio',      key: 'inicio' },
+  { href: './',                 label: 'Inicio',      key: 'inicio' },
   { href: 'catalogo.html',      label: 'Catálogo',    key: 'catalogo' },
   { href: 'pedidos.html',       label: 'Pedidos',     key: 'pedidos', adminOnly: true },
   { href: 'pedido-estado.html', label: 'Mis pedidos', key: 'mis-pedidos' },
@@ -77,14 +80,10 @@ export function renderTopbar(activeKey, opts = {}) {
       </svg>
     </button>
     <div class="logo">
-      <a href="landing.html" class="logo-link">
-        <img src="img/logo-wordmark.png" alt="SoleMio" class="logo-img"
-             onerror="this.style.display='none';document.getElementById('topbar-logo-fallback').style.display='inline-flex'">
-        <span id="topbar-logo-fallback" style="display:none;align-items:baseline;gap:0.5rem">
-          <span class="logo-flourish" aria-hidden="true">☙</span>
-          <span class="logo-word">SoleMio</span>
-          <span class="logo-flourish" aria-hidden="true">❧</span>
-        </span>
+      <a href="./" class="logo-link">
+        <!-- El logo es una máscara (no un <img>): toma el color de
+             --brand, así cambia solo con la paleta y el modo oscuro. -->
+        <span class="logo-img" role="img" aria-label="SoleMio"></span>
       </a>
     </div>
     ${marcasHtml}
@@ -100,9 +99,9 @@ export function renderTopbar(activeKey, opts = {}) {
     </nav>
     <div class="topbar-icons">
       <span class="role-badge" id="role-badge"></span>
-      <a class="icon-btn" id="cart-btn" href="carrito.html" title="Tu pedido" onclick="return abrirCarritoDrawerUI(event)">
-        <svg viewBox="0 0 24 24" fill="none" stroke-width="2"
-             stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px;stroke:currentColor">
+      <a class="icon-btn" id="cart-btn" href="carrito.html" title="Tu pedido" aria-label="Tu pedido" onclick="return abrirCarritoDrawerUI(event)">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8"
+             stroke-linecap="round" stroke-linejoin="round">
           <circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/>
           <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
         </svg>
@@ -168,7 +167,8 @@ function montarSaltarAlContenido(slot) {
 }
 
 function irACuenta() {
-  if (/catalogo\.html$/.test(location.pathname) && typeof window.openAccountModal === 'function') {
+  // Con o sin ".html": en Cloudflare la página se sirve como /catalogo
+  if (/\/catalogo(\.html)?$/.test(location.pathname) && typeof window.openAccountModal === 'function') {
     window.openAccountModal();
   } else {
     location.href = 'catalogo.html?account=1';
@@ -204,8 +204,7 @@ function ajustarTopbar() {
   if (logo) { logo.style.left = logo.style.transform = logo.style.width = ''; bar.style.removeProperty('--logo-max'); }
   if (window.matchMedia('(max-width: 640px)').matches && icons && hamb && logo) {
     const br = bar.getBoundingClientRect(), hr = hamb.getBoundingClientRect(), ir = icons.getBoundingClientRect();
-    const img   = logo.querySelector('.logo-img');
-    const ideal = img?.naturalWidth ? 28 * img.naturalWidth / img.naturalHeight : 170;
+    const ideal = 28 * LOGO_PROPORCION; // ancho del logo a 28px de alto
     const lado  = Math.max(hr.width, ir.width) + 8;
     const simetrico = br.width - 2 * lado;
     if (simetrico >= ideal) {
@@ -253,7 +252,6 @@ function observarTopbar(slot) {
     window.addEventListener('resize', pedirAjusteTopbar);
   }
   document.fonts?.ready.then(pedirAjusteTopbar);
-  slot.querySelector('.logo-img')?.addEventListener('load', pedirAjusteTopbar);
 }
 
 /* ── MENÚ MOBILE (hamburguesa) — junta Inicio/Catálogo/Mis pedidos/

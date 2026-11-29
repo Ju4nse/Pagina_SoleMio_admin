@@ -29,7 +29,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>SoleMio — Ingresar</title>
 <meta name="robots" content="noindex, nofollow">
-<link rel="icon" type="image/png" href="img/logo.png">
+<link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="img/favicon-192.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;1,9..40,300&family=Bodoni+Moda:ital,opsz,wght@0,6..96,400;0,6..96,500;0,6..96,600;1,6..96,400&display=swap" rel="stylesheet">
@@ -43,9 +45,7 @@
   <div class="login-card">
     <div class="login-logo">
       <div class="login-img-wrap">
-        <img src="img/logo.png" alt="SoleMio" class="login-logo-img"
-             onerror="this.style.display='none';document.getElementById('login-logo-text').style.display='block'">
-        <span class="logo-word" id="login-logo-text" style="display:none">SoleMio</span>
+        <span class="login-logo-img" role="img" aria-label="SoleMio, lencería y corsetería"></span>
       </div>
       <span class="logo-tag">Panel de administración</span>
     </div>
@@ -82,7 +82,7 @@
     <div class="login-divider"><span>o</span></div>
 
     <button type="button" class="btn guest-btn" onclick="doGuestLogin()">
-      <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px;stroke:currentColor">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
         <circle cx="12" cy="12" r="3"/>
       </svg>
@@ -90,8 +90,8 @@
     </button>
 
     <p class="login-hint">Acceso restringido al personal autorizado</p>
-    <p class="login-hint" style="margin-top:.5rem">
-      <a href="landing.html" style="color:var(--text-3)">← Volver al sitio</a>
+    <p class="login-hint">
+      <a href="./" class="login-back">Volver al sitio</a>
     </p>
   </div>
 </div>

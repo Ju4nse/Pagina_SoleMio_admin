@@ -19,13 +19,13 @@ header.site-header-topbar {
   max-width: 1160px;
   margin: 0 auto;
   padding: 2rem 1.5rem 1.5rem;
-  border-bottom: none;
 }
 
 /* ── RESPONSIVE: MOBILE ──────────────────────────────────────── */
 @media (max-width: 640px) {
-  /* frena el scroll horizontal si algo se pasa por poco */
-  html, body { overflow-x: hidden; }
+  /* frena el scroll horizontal si algo se pasa por poco — solo en html:
+     en body rompe el position:sticky de la topbar en Chromium mobile */
+  html { overflow-x: hidden; }
 
   header.site-header-topbar {
     padding: 1.25rem 1rem 1rem;

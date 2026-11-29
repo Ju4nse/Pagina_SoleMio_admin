@@ -6,7 +6,7 @@
    falta sesión: funciona igual para invitados y para admin.
    ================================================================ */
 import { sb, esAdmin } from './supabase-client.js';
-import { ICON, initTheme, toggleTheme, hexDeColor, anunciar, redibujarConFoco } from './theme.js';
+import { ICON, initTheme, toggleTheme, hexDeColor, cargarColoresPersonalizados, anunciar, redibujarConFoco } from './theme.js';
 import { esc } from './html.js';
 import {
   leerCarrito, quitarItem, cambiarCantidad, totalCarrito,
@@ -15,6 +15,7 @@ import {
   actualizarPreciosCarrito,
 } from './carrito.js';
 import { renderTopbar } from './topbar.js';
+import { nombreLegible } from './texto.js';
 import { renderFooter } from './footer.js';
 import { initAlertasPedidos } from './pedidos-alertas.js';
 
@@ -108,7 +109,7 @@ function renderSelectorItem(it, idx) {
         <div class="attr-group">
           <span class="attr-label">Elegí un talle</span>
           ${talles.map(t => `
-            <button type="button" class="attr-tag selector-chip" onclick="elegirTalleItemUI(${idx},&quot;${t.replace(/"/g, '&quot;')}&quot;)">${t}</button>
+            <button type="button" class="attr-tag selector-chip talle-chip" onclick="elegirTalleItemUI(${idx},&quot;${t.replace(/"/g, '&quot;')}&quot;)">${t}</button>
           `).join('')}
         </div>` : ''}
       ${faltaColor ? `
@@ -118,7 +119,7 @@ function renderSelectorItem(it, idx) {
             const hex = hexDeColor(c);
             return `
               <button type="button" class="color-tag selector-chip" onclick="elegirColorItemUI(${idx},&quot;${c.replace(/"/g, '&quot;')}&quot;)">
-                <span class="color-dot ${hex ? '' : 'color-dot-generic'}" style="${hex ? `background:${hex}` : ''}"></span>${c}
+                <span class="color-dot ${hex ? '' : 'color-dot-generic'}" style="${hex ? `background:${hex}` : ''}"></span>${nombreLegible(c)}
               </button>`;
           }).join('')}
         </div>` : ''}
@@ -185,26 +186,26 @@ function renderCarrito(items) {
               <a class="carrito-item-link" href="producto.html?id=${encodeURIComponent(it.productoId)}" title="Ver producto">
                 <div class="carrito-item-img">
                   ${it.imagen
-                    ? `<img src="${esc(it.imagen)}" alt="${esc(it.nombre)}"
+                    ? `<img src="${esc(it.imagen)}" alt="${esc(nombreLegible(it.nombre))}"
                          onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
                        <div class="carrito-item-img-ph" style="display:none">${ICON.shoe}</div>`
                     : `<div class="carrito-item-img-ph">${ICON.shoe}</div>`}
                 </div>
                 <div class="carrito-item-info">
-                  <div class="carrito-item-nombre">${esc(it.nombre)}</div>
-                  <div class="carrito-item-attrs">${[it.talle, it.color].filter(Boolean).map(esc).join(' · ') || '&nbsp;'}</div>
+                  <div class="carrito-item-nombre">${esc(nombreLegible(it.nombre))}</div>
+                  <div class="carrito-item-attrs">${[it.talle && `Talle ${esc(it.talle)}`, it.color && esc(nombreLegible(it.color))].filter(Boolean).join(', ') || '&nbsp;'}</div>
                   <div class="carrito-item-precio">${fmtARS(it.precioUnitario)} c/u</div>
                 </div>
               </a>
               <div class="carrito-item-qty">
                 <button type="button" class="btn-qty" onclick="cambiarCantidadUI(${idx},-1)"
-                        aria-label="Restar una unidad de ${esc(it.nombre)}" data-foco="menos-${idx}">−</button>
+                        aria-label="Restar una unidad de ${esc(nombreLegible(it.nombre))}" data-foco="menos-${idx}">−</button>
                 <span>${it.cantidad}</span>
                 <button type="button" class="btn-qty" onclick="cambiarCantidadUI(${idx},1)"
-                        aria-label="Sumar una unidad de ${esc(it.nombre)}" data-foco="mas-${idx}">+</button>
+                        aria-label="Sumar una unidad de ${esc(nombreLegible(it.nombre))}" data-foco="mas-${idx}">+</button>
               </div>
               <button type="button" class="btn-quitar-item" onclick="quitarItemUI(${idx})"
-                      aria-label="Quitar ${esc(it.nombre)} del pedido" title="Quitar" data-foco="quitar-${idx}">✕</button>
+                      aria-label="Quitar ${esc(nombreLegible(it.nombre))} del pedido" title="Quitar" data-foco="quitar-${idx}">✕</button>
             </div>
             ${renderSelectorItem(it, idx)}
           </div>
@@ -275,12 +276,12 @@ function renderListo() {
 function cambiarCantidadUI(idx, delta) {
   cambiarCantidad(idx, delta);
   const it = leerCarrito()[idx];
-  if (it) anunciar(`${it.nombre}: cantidad ${it.cantidad}`);
+  if (it) anunciar(`${nombreLegible(it.nombre)}: cantidad ${it.cantidad}`);
   render();
 }
 
 function quitarItemUI(idx) {
-  const nombre = leerCarrito()[idx]?.nombre;
+  const nombre = nombreLegible(leerCarrito()[idx]?.nombre || '');
   quitarItem(idx);
   if (nombre) anunciar(`${nombre}: quitado del pedido`);
   render();
@@ -394,7 +395,9 @@ async function init() {
   // los ítems agregados sin elegirlas) y re-renderiza cuando llegan.
   // De paso actualiza los precios: el carrito guarda el precio del
   // momento en que se agregó cada producto, que puede haber cambiado.
-  cargarVariantesParaItems(leerCarrito()).then(() => {
+  // Junto con los tonos de color que el admin definió a mano
+  // ("Natural"…), para que los puntitos de color salgan bien.
+  Promise.all([cargarVariantesParaItems(leerCarrito()), cargarColoresPersonalizados()]).then(() => {
     actualizarPreciosCarrito(precioUnitarioDeItem);
     render();
   });
