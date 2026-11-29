@@ -2,15 +2,17 @@
    shared.css — Tokens, reset y componentes base
    Estilo: boutique de lencería — fondo blanco (las fotos de producto
    vienen sobre blanco y así se funden con la página), el violeta del
-   logo como color de marca, Bodoni para títulos y DM Sans para leer.
+   logo como color de marca, Fraunces para títulos y DM Sans para leer.
    Usado por todas las páginas del sitio.
    ================================================================ */
 
 /* ── TIPOGRAFÍA ──────────────────────────────────────────────── */
 :root {
-  --font-serif: 'Bodoni Moda', serif;
+  /* Fraunces (antes Bodoni Moda): igual de elegante pero con trazos más
+     parejos, así los títulos se leen bien también chicos y en el celular. */
+  --font-serif: 'Fraunces', Georgia, serif;
   --font-sans:  'DM Sans', sans-serif;
-  /* Precios: sans y no Bodoni — en Bodoni el 1/4 y el 3/8 se confunden en el celular */
+  /* Precios: sans y no serif — con Bodoni el 1/4 y el 3/8 se confundían en el celular */
   --font-price: var(--font-sans);
 }
 
@@ -174,7 +176,7 @@ textarea  { font-family: inherit; font-size: max(16px, 1rem); } /* <16px hace qu
 }
 
 /* ── BAJADA / ANTETÍTULO ──────────────────────────────────────
-   Itálica de Bodoni en púrpura, como el "Lencería y Corsetería"
+   Itálica de Fraunces en púrpura, como el "Lencería y Corsetería"
    debajo del logo — en vez de las mayúsculas espaciadas de antes. ── */
 .eyebrow {
   display: inline-block;
