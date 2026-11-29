@@ -215,8 +215,10 @@ conservar el modo oscuro y no depender de un CDN no apto para
 producción). Cambios principales, todos centralizados en
 `shared.css`:
 
-- **Tipografía:** los títulos ahora usan `Bodoni Moda` (serif fino)
-  en vez de `DM Serif Display`. El texto de cuerpo sigue en `DM Sans`.
+- **Tipografía:** los títulos usan `Fraunces`. Antes fueron
+  `DM Serif Display` y después `Bodoni Moda`, que se cambió porque se
+  leía mal en tamaños chicos y en el celular. El texto de cuerpo sigue
+  en `DM Sans`.
   Ambas están centralizadas en las variables `--font-serif` /
   `--font-sans`.
 - **Paleta:** se agregó un acento cálido terracota
