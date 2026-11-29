@@ -50,16 +50,23 @@
       <span class="logo-tag">Panel de administración</span>
     </div>
 
+    <!-- <form> real (no inputs sueltos + Enter a mano): el navegador
+         ofrece guardar/autocompletar la contraseña, Enter envía solo, y
+         los lectores de pantalla lo anuncian como formulario. El submit
+         lo maneja login.js (preventDefault + doLogin). -->
+    <form id="login-form" novalidate>
     <div class="field">
-      <label>Usuario</label>
-      <input type="text" id="login-user" placeholder="admin"
-             autocomplete="username" onkeydown="if(event.key==='Enter') doLogin()">
+      <label for="login-user">Usuario</label>
+      <input type="text" id="login-user" name="username" placeholder="admin"
+             autocomplete="username" autocapitalize="none" autocorrect="off"
+             spellcheck="false" enterkeyhint="next">
     </div>
     <div class="field" style="position:relative">
-      <label>Contraseña</label>
-      <input type="password" id="login-pass" placeholder="••••••••"
-             autocomplete="current-password" onkeydown="if(event.key==='Enter') doLogin()">
-      <button class="toggle-pass" onclick="togglePass()" aria-label="Ver contraseña" tabindex="-1">
+      <label for="login-pass">Contraseña</label>
+      <input type="password" id="login-pass" name="password" placeholder="••••••••"
+             autocomplete="current-password" enterkeyhint="go">
+      <button type="button" class="toggle-pass" onclick="togglePass()"
+              aria-label="Mostrar contraseña" aria-pressed="false" aria-controls="login-pass">
         <svg id="eye-icon" viewBox="0 0 24 24" fill="none" stroke-width="2"
              stroke-linecap="round" stroke-linejoin="round">
           <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
@@ -68,12 +75,13 @@
       </button>
     </div>
 
-    <div class="login-error" id="login-error"></div>
-    <button class="btn primary login-btn" onclick="doLogin()">Ingresar</button>
+    <div class="login-error" id="login-error" aria-live="polite"></div>
+    <button type="submit" class="btn primary login-btn">Ingresar</button>
+    </form>
 
     <div class="login-divider"><span>o</span></div>
 
-    <button class="btn guest-btn" onclick="doGuestLogin()">
+    <button type="button" class="btn guest-btn" onclick="doGuestLogin()">
       <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px;stroke:currentColor">
         <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
         <circle cx="12" cy="12" r="3"/>

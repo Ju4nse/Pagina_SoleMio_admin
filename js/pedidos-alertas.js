@@ -17,6 +17,7 @@
    ================================================================ */
 import { sb } from './supabase-client.js';
 import { esc } from './html.js';
+import { anunciar, prepararContenedorAvisos, autoCerrarAviso, quitarAviso } from './theme.js';
 
 let suscripto = false;
 let alertaSeq = 0;
@@ -93,12 +94,22 @@ function stackAlertas() {
   if (!stack) {
     stack = document.createElement('div');
     stack.id = 'pedido-alerta-stack';
+    prepararContenedorAvisos(stack, 'Avisos de pedidos nuevos');
     document.body.appendChild(stack);
   }
   return stack;
 }
 
 function mostrarAlertaPedidoNuevo(pedido) {
+  // Con un modal abierto (un pedido, el carrito…) la página de atrás
+  // queda inerte y tapada: el aviso no se vería ni se podría usar. Se
+  // espera a que se cierre el modal y recién ahí se muestra.
+  const modalAbierto = document.querySelector('dialog:modal');
+  if (modalAbierto) {
+    modalAbierto.addEventListener('close', () => mostrarAlertaPedidoNuevo(pedido), { once: true });
+    return;
+  }
+
   const stack = stackAlertas();
   const id = `pedido-alerta-${++alertaSeq}`;
 
@@ -116,14 +127,13 @@ function mostrarAlertaPedidoNuevo(pedido) {
 
   stack.appendChild(el);
   requestAnimationFrame(() => el.classList.add('open'));
-  setTimeout(() => cerrarAlertaPedido(id), 6000);
+  anunciar(`Nuevo pedido de ${pedido?.cliente_nombre || 'un cliente'}. Acciones disponibles.`);
+  // En pausa mientras el mouse o el foco están encima.
+  autoCerrarAviso(el, 8000, () => cerrarAlertaPedido(id));
 }
 
 function cerrarAlertaPedido(id) {
-  const el = document.getElementById(id);
-  if (!el) return;
-  el.classList.remove('open');
-  setTimeout(() => el.remove(), 200);
+  quitarAviso(document.getElementById(id), '#pedido-alert-btn');
 }
 
 window.cerrarAlertaPedidoUI = cerrarAlertaPedido;

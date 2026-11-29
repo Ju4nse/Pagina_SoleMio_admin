@@ -4,7 +4,7 @@
    login.html (a diferencia de catalogo.html, acá no hay modo invitado).
    ================================================================ */
 import { sb, esAdmin }   from './supabase-client.js';
-import { ICON, initTheme, toggleTheme } from './theme.js';
+import { ICON, initTheme, toggleTheme, abrirModal, cerrarModal } from './theme.js';
 import { initCarritoUI } from './carrito.js';
 import { renderTopbar }  from './topbar.js';
 import { renderFooter }  from './footer.js';
@@ -400,6 +400,7 @@ function variantesFallbackDesdeTexto(producto) {
 }
 
 function cerrarPedido() {
+  cerrarModal('mpe');
   pedidoAbiertoId = null;
   limpiarIdDeLaUrl();
   document.getElementById('modal-pedido').innerHTML = '';
@@ -415,7 +416,7 @@ function renderModalPedido() {
   }, 0);
 
   const cuerpo = `
-        <div class="modal-title">Pedido de ${esc(p.cliente_nombre)}</div>
+        <div class="modal-title" id="mpe-titulo">Pedido de ${esc(p.cliente_nombre)}</div>
 
         <div class="pedido-detalle-cliente">
           <div><strong>${esc(p.cliente_nombre)}</strong> · ${esc(p.cliente_telefono)}</div>
@@ -465,9 +466,10 @@ function renderModalPedido() {
   // conserva el scroll — si no, se ve como si la página se recargara.
   if (!modalExistente) {
     container.innerHTML = `
-      <div class="modal-overlay" id="mpe" onclick="if(event.target.id==='mpe') cerrarPedidoUI()">
+      <dialog class="modal-overlay" id="mpe" aria-labelledby="mpe-titulo" onclick="if(event.target.id==='mpe') cerrarPedidoUI()">
         <div class="modal pedido-modal-grande">${cuerpo}</div>
-      </div>`;
+      </dialog>`;
+    abrirModal(document.getElementById('mpe'), cerrarPedido);
     return;
   }
 
@@ -528,8 +530,8 @@ function renderItemEdit(it) {
           </div>
 
           <div class="pedido-item-edit-campo pedido-item-edit-cant-wrap">
-            <label>Cant.</label>
-            <input type="number" min="1" max="${cantMax}" class="pedido-item-edit-cant" value="${cantidad}"
+            <label for="cant-item-${it.id}">Cant.</label>
+            <input type="number" min="1" max="${cantMax}" id="cant-item-${it.id}" class="pedido-item-edit-cant" value="${cantidad}"
               onchange="cambiarCantidadItemUI(${it.id}, this.value)">
             <span class="pedido-item-edit-cant-max">de ${cantMax} pedidas</span>
           </div>
@@ -796,6 +798,7 @@ function npActualizarTelefono(v) {
 }
 
 function cerrarNuevoPedido() {
+  cerrarModal('mnp');
   document.getElementById('modal-nuevo-pedido').innerHTML = '';
 }
 
@@ -1007,17 +1010,17 @@ function renderNPBodyHTML() {
 
     <div class="field-row">
       <div class="field">
-        <label>Nombre del cliente</label>
+        <label for="np-nombre">Nombre del cliente</label>
         <input id="np-nombre" type="text" placeholder="Nombre y apellido" value="${npNombre}" oninput="npActualizarNombreUI(this.value)">
       </div>
       <div class="field">
-        <label>Teléfono (opcional)</label>
+        <label for="np-telefono">Teléfono (opcional)</label>
         <input id="np-telefono" type="tel" placeholder="Opcional" value="${npTelefono}" oninput="npActualizarTelefonoUI(this.value)">
       </div>
     </div>
 
     <div class="field">
-      <label>Buscar producto</label>
+      <label for="np-buscar">Buscar producto</label>
       <input id="np-buscar" type="text" placeholder="Nombre, marca o código…" autocomplete="off"
         value="${npTermino}"
         oninput="buscarProductoNuevoPedidoUI(this.value)"
@@ -1040,7 +1043,8 @@ function renderNPBodyHTML() {
             </div>
             <div class="pedido-item-edit-precio">${fmtARS(it.precioUnitario * it.cantidad)}</div>
           </div>
-          <button type="button" class="btn-quitar-item" onclick="quitarItemNuevoPedidoUI(${idx})" title="Quitar">✕</button>
+          <button type="button" class="btn-quitar-item" onclick="quitarItemNuevoPedidoUI(${idx})"
+                  aria-label="Quitar ${esc(it.nombre)}" title="Quitar">✕</button>
         </div>
       `).join('') : `<div class="np-vacio">Todavía no agregaste productos.</div>`}
     </div>
@@ -1070,9 +1074,10 @@ function renderModalNuevoPedido() {
     // catalogo.css). Después de esto, esos dos elementos ya no se
     // vuelven a recrear.
     container.innerHTML = `
-      <div class="modal-overlay" id="mnp" onclick="if(event.target.id==='mnp') cerrarNuevoPedidoUI()">
+      <dialog class="modal-overlay" id="mnp" aria-label="Nuevo pedido" onclick="if(event.target.id==='mnp') cerrarNuevoPedidoUI()">
         <div class="modal pedido-modal-grande" id="np-modal-box">${renderNPBodyHTML()}</div>
-      </div>`;
+      </dialog>`;
+    abrirModal(document.getElementById('mnp'), cerrarNuevoPedido);
     return;
   }
 
@@ -1107,7 +1112,7 @@ function renderConfigNP() {
             ${colores.map(c => `<option value="${c}" ${npColorSel === c ? 'selected' : ''}>${c}</option>`).join('')}
           </select>` : ''}
         <div class="pedido-item-edit-cant-wrap">
-          <label>Cant.</label>
+          <label for="np-cantidad">Cant.</label>
           <input type="number" min="1" id="np-cantidad" class="pedido-item-edit-cant" value="1">
         </div>
       </div>

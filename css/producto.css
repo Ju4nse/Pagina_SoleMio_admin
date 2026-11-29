@@ -45,6 +45,11 @@
 .product-photo-wrap { position: relative; }
 
 .product-photo {
+  /* es un <button>: se anulan sus estilos por defecto */
+  display: block;
+  width: 100%;
+  font: inherit;
+  color: inherit;
   border: 1px solid var(--border-md);
   background: var(--surface);
   padding: 10px;
@@ -103,31 +108,61 @@
 .galeria-dots {
   display: flex;
   justify-content: center;
-  gap: 0.4rem;
-  margin-top: 0.75rem;
+  gap: 0;
+  margin-top: 0.5rem;
 }
 
+/* Cada puntito es un <button> de 24×24 (tamaño mínimo cómodo para
+   tocar/clickear); el punto visible de 7px se dibuja con ::before. */
 .galeria-dot {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+}
+.galeria-dot::before {
+  content: '';
   width: 7px;
   height: 7px;
   border-radius: 50%;
   background: var(--border-md);
-  cursor: pointer;
   transition: var(--trans);
 }
-.galeria-dot.activo { background: var(--primary); transform: scale(1.2); }
+.galeria-dot.activo::before { background: var(--primary); transform: scale(1.2); }
+.galeria-dot:focus-visible,
+.product-photo:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
 
 /* ── ZOOM (lightbox de pantalla completa) ────────────────────── */
+/* <dialog> abierto con showModal() — mismo criterio que .modal-overlay
+   en catalogo.css (reset de estilos del <dialog>, display solo con
+   [open], scroll contenido sin tocar el <body>). */
 .zoom-overlay {
   position: fixed;
   inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  color: inherit;
   background: rgba(0, 0, 0, 0.92);
-  z-index: 300;
-  display: flex;
   align-items: center;
   justify-content: center;
   animation: fadein 0.15s ease;
+  overflow: hidden;
+  overscroll-behavior: contain;
 }
+.zoom-overlay[open] { display: flex; }
 
 .zoom-img {
   max-width: 88vw;

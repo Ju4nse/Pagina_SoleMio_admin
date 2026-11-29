@@ -9,7 +9,8 @@
    "agregado al carrito".
    ================================================================ */
 import { sb } from './supabase-client.js';
-import { ICON } from './theme.js';
+import { ICON, anunciar, prepararContenedorAvisos, autoCerrarAviso, quitarAviso, redibujarConFoco } from './theme.js';
+import { esc } from './html.js';
 
 const CARRITO_KEY      = 'solemio-carrito';
 const MIS_PEDIDOS_KEY  = 'solemio-mis-pedidos';
@@ -174,6 +175,7 @@ let toastSeq = 0;
 function mostrarToastAgregado(nombre) {
   const container = document.getElementById('modal-carrito');
   if (!container) return;
+  prepararContenedorAvisos(container, 'Avisos del carrito');
 
   const id = `carrito-toast-${++toastSeq}`;
   const toastEl = document.createElement('div');
@@ -183,7 +185,7 @@ function mostrarToastAgregado(nombre) {
     <div class="carrito-toast-icon">✓</div>
     <div class="carrito-toast-body">
       <div class="carrito-toast-titulo">Producto agregado a tu pedido</div>
-      <div class="carrito-toast-nombre">${nombre}</div>
+      <div class="carrito-toast-nombre">${esc(nombre)}</div>
     </div>
     <a class="btn sm primary" href="carrito.html">Ver pedido</a>
     <button type="button" class="carrito-toast-cerrar" onclick="cerrarToastCarritoUI('${id}')" aria-label="Cerrar">✕</button>`;
@@ -192,14 +194,13 @@ function mostrarToastAgregado(nombre) {
 
   requestAnimationFrame(() => toastEl.classList.add('open'));
 
-  setTimeout(() => cerrarToast(id), 4000);
+  anunciar(`Producto agregado a tu pedido: ${nombre}. Acciones disponibles.`);
+  // 6 s (antes 4) y en pausa mientras el mouse o el foco están encima.
+  autoCerrarAviso(toastEl, 6000, () => cerrarToast(id));
 }
 
 function cerrarToast(id) {
-  const toast = document.getElementById(id);
-  if (!toast) return;
-  toast.classList.remove('open');
-  setTimeout(() => toast.remove(), 200);
+  quitarAviso(document.getElementById(id), '#cart-btn');
 }
 
 /* ================================================================
@@ -212,18 +213,41 @@ let drawerAbierto = false;
 
 function asegurarDrawer() {
   if (document.getElementById('carrito-drawer')) return;
+  // <dialog> modal (showModal): el navegador deja inerte la página de
+  // atrás, mete el foco adentro, cierra con Esc y devuelve el foco al
+  // ícono del carrito. Ocupa toda la pantalla y es transparente; el
+  // fondo oscuro (overlay) y el panel deslizable van adentro, así sus
+  // transiciones siguen igual que antes.
   const wrap = document.createElement('div');
   wrap.innerHTML = `
-    <div class="carrito-drawer-overlay" id="carrito-drawer-overlay" onclick="cerrarCarritoDrawerUI()"></div>
-    <aside class="carrito-drawer" id="carrito-drawer">
-      <div class="carrito-drawer-header">
-        <h2>Tu pedido</h2>
-        <button type="button" class="carrito-drawer-cerrar" onclick="cerrarCarritoDrawerUI()" aria-label="Cerrar">✕</button>
-      </div>
-      <div class="carrito-body" id="carrito-drawer-body"></div>
-    </aside>`;
-  document.body.append(...wrap.children);
+    <dialog class="carrito-drawer-dialog" id="carrito-drawer-dlg" aria-labelledby="carrito-drawer-titulo">
+      <div class="carrito-drawer-overlay" id="carrito-drawer-overlay" onclick="cerrarCarritoDrawerUI()"></div>
+      <aside class="carrito-drawer" id="carrito-drawer">
+        <div class="carrito-drawer-header">
+          <h2 id="carrito-drawer-titulo">Tu pedido</h2>
+          <button type="button" class="carrito-drawer-cerrar" onclick="cerrarCarritoDrawerUI()" aria-label="Cerrar">✕</button>
+        </div>
+        <div class="carrito-body" id="carrito-drawer-body"></div>
+      </aside>
+    </dialog>`;
+  const dlg = wrap.firstElementChild;
+  document.body.append(dlg);
+
+  // Esc: en vez de cerrar de golpe, se hace la animación de salida.
+  dlg.addEventListener('cancel', (e) => {
+    e.preventDefault();
+    cerrarCarritoDrawer();
+  });
+  // Si el navegador cierra igual (p. ej. Esc repetido, donde puede
+  // ignorar el preventDefault), se deja el estado coherente.
+  dlg.addEventListener('close', () => {
+    drawerAbierto = false;
+    document.getElementById('carrito-drawer-overlay')?.classList.remove('open');
+    document.getElementById('carrito-drawer')?.classList.remove('open');
+  });
 }
+
+const DRAWER_TRANSICION_MS = 220; // = transition de .carrito-drawer en catalogo.css
 
 /* Junta en una sola fila las líneas que son "el mismo" ítem (mismo
    producto/talle/color) — típicamente varias agregadas sin talle/color
@@ -260,36 +284,39 @@ function renderDrawerBody() {
   const grupos = agruparItemsParaDrawer(items);
 
   if (!grupos.length) {
-    body.innerHTML = `
+    redibujarConFoco(body, `
       <div class="carrito-vacio">
         Todavía no agregaste productos a tu pedido.<br>
         <a class="btn primary" href="catalogo.html" style="margin-top:1rem;display:inline-flex">Ir al catálogo</a>
-      </div>`;
+      </div>`, '.carrito-drawer-cerrar');
     return;
   }
 
-  body.innerHTML = `
+  redibujarConFoco(body, `
     <div class="carrito-items">
       ${grupos.map(g => `
         <div class="carrito-item">
           <div class="carrito-item-img">
             ${g.imagen
-              ? `<img src="${g.imagen}" alt="${g.nombre}"
+              ? `<img src="${esc(g.imagen)}" alt="${esc(g.nombre)}"
                    onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
                  <div class="carrito-item-img-ph" style="display:none">${ICON.shoe}</div>`
               : `<div class="carrito-item-img-ph">${ICON.shoe}</div>`}
           </div>
           <div class="carrito-item-info">
-            <div class="carrito-item-nombre">${g.nombre}</div>
-            <div class="carrito-item-attrs">${[g.talle, g.color].filter(Boolean).join(' · ') || '&nbsp;'}</div>
+            <div class="carrito-item-nombre">${esc(g.nombre)}</div>
+            <div class="carrito-item-attrs">${[g.talle, g.color].filter(Boolean).map(esc).join(' · ') || '&nbsp;'}</div>
             <div class="carrito-item-precio">${fmtARS(g.precioUnitario)} c/u</div>
           </div>
           <div class="carrito-item-qty">
-            <button type="button" class="btn-qty" onclick="cambiarCantidadDrawerUI([${g.idxs}],-1)">−</button>
+            <button type="button" class="btn-qty" onclick="cambiarCantidadDrawerUI([${g.idxs}],-1)"
+                    aria-label="Restar una unidad de ${esc(g.nombre)}" data-foco="menos-${g.idxs[0]}">−</button>
             <span>${g.cantidad}</span>
-            <button type="button" class="btn-qty" onclick="cambiarCantidadDrawerUI([${g.idxs}],1)">+</button>
+            <button type="button" class="btn-qty" onclick="cambiarCantidadDrawerUI([${g.idxs}],1)"
+                    aria-label="Sumar una unidad de ${esc(g.nombre)}" data-foco="mas-${g.idxs[0]}">+</button>
           </div>
-          <button type="button" class="btn-quitar-item" onclick="quitarItemDrawerUI([${g.idxs}])" title="Quitar">✕</button>
+          <button type="button" class="btn-quitar-item" onclick="quitarItemDrawerUI([${g.idxs}])"
+                  aria-label="Quitar ${esc(g.nombre)} del pedido" title="Quitar" data-foco="quitar-${g.idxs[0]}">✕</button>
         </div>
       `).join('')}
     </div>
@@ -302,25 +329,36 @@ function renderDrawerBody() {
         <button type="button" class="btn ghost" onclick="cerrarCarritoDrawerUI()">Seguir comprando</button>
         <a class="btn primary" href="carrito.html">Comprar</a>
       </div>
-    </div>`;
+    </div>`, '.carrito-drawer-cerrar');
 }
 
 function abrirCarritoDrawer(event) {
   if (event) event.preventDefault();
   asegurarDrawer();
   renderDrawerBody();
+  const dlg = document.getElementById('carrito-drawer-dlg');
+  if (!dlg.open) dlg.showModal();
+  // Forzar el cálculo de estilos antes de agregar .open: si no, el
+  // panel aparece de golpe (el <dialog> recién pasó de display:none y
+  // la transición no tiene un "antes" del que partir).
+  void dlg.offsetWidth;
   document.getElementById('carrito-drawer-overlay')?.classList.add('open');
   document.getElementById('carrito-drawer')?.classList.add('open');
-  document.body.classList.add('carrito-drawer-lock');
   drawerAbierto = true;
   return false;
 }
 
 function cerrarCarritoDrawer() {
+  if (!drawerAbierto) return;
+  drawerAbierto = false;
   document.getElementById('carrito-drawer-overlay')?.classList.remove('open');
   document.getElementById('carrito-drawer')?.classList.remove('open');
-  document.body.classList.remove('carrito-drawer-lock');
-  drawerAbierto = false;
+  // El <dialog> se cierra recién cuando terminó de deslizarse afuera
+  // (salvo que se haya vuelto a abrir en el medio).
+  setTimeout(() => {
+    const dlg = document.getElementById('carrito-drawer-dlg');
+    if (!drawerAbierto && dlg?.open) dlg.close();
+  }, DRAWER_TRANSICION_MS);
 }
 
 /* idxs: todas las líneas agrupadas bajo esta fila del drawer (ver
@@ -332,10 +370,14 @@ function cambiarCantidadDrawer(idxs, delta) {
   const ultimo  = idxs[idxs.length - 1];
   if (!items[ultimo]) return;
 
+  const nombre = items[ultimo].nombre;
   if (delta < 0 && items[ultimo].cantidad <= 1) {
     quitarItem(ultimo);
+    anunciar(`${nombre}: quitado del pedido`);
   } else {
     cambiarCantidad(ultimo, delta);
+    const total = idxs.reduce((acc, i) => acc + (leerCarrito()[i]?.cantidad || 0), 0);
+    anunciar(`${nombre}: cantidad ${total}`);
   }
   renderDrawerBody();
 }
@@ -347,9 +389,6 @@ function quitarItemDrawer(idxs) {
   renderDrawerBody();
 }
 
-document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && drawerAbierto) cerrarCarritoDrawer();
-});
 
 /* ================================================================
    ENVÍO DEL PEDIDO A SUPABASE — usado por carrito-page.js

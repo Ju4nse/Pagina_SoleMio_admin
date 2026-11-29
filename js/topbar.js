@@ -69,7 +69,7 @@ export function renderTopbar(activeKey, opts = {}) {
     </div>` : '';
 
   slot.innerHTML = `
-    <button type="button" class="hamburger-btn" id="hamburger-btn" onclick="toggleMobileNavUI()" aria-label="Abrir menú" aria-expanded="false">
+    <button type="button" class="hamburger-btn" id="hamburger-btn" onclick="toggleMobileNavUI()" aria-label="Abrir menú" aria-expanded="false" aria-controls="topbar-nav">
       <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <line x1="3" y1="6" x2="21" y2="6"/>
         <line x1="3" y1="12" x2="21" y2="12"/>
@@ -112,7 +112,7 @@ export function renderTopbar(activeKey, opts = {}) {
            en mobile y desktop) en vez de ser íconos sueltos — ver
            toggleSettingsMenuUI más abajo. -->
       <div class="settings-menu" id="settings-menu">
-        <button type="button" class="icon-btn" id="settings-btn" onclick="toggleSettingsMenuUI()" aria-label="Más opciones" aria-expanded="false">
+        <button type="button" class="icon-btn" id="settings-btn" onclick="toggleSettingsMenuUI()" aria-label="Más opciones" aria-expanded="false" aria-controls="settings-panel">
           <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="3"/>
             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
@@ -142,6 +142,29 @@ export function renderTopbar(activeKey, opts = {}) {
     </div>`;
 
   observarTopbar(slot);
+  montarSaltarAlContenido(slot);
+}
+
+/* Link "Saltar al contenido": primer elemento de la página, invisible
+   hasta que se lo enfoca con Tab. Lleva directo a lo que viene después
+   de la barra superior, sin tener que pasar por todos sus links. El
+   destino recibe tabindex="-1" para que el foco (y los magnificadores
+   de pantalla, que siguen al foco) realmente se muevan ahí. Se arma acá
+   y no en cada HTML porque todas las páginas con topbar pasan por
+   renderTopbar. */
+function montarSaltarAlContenido(slot) {
+  if (document.querySelector('.skip-link')) return;
+  const destino = slot.nextElementSibling;
+  if (!destino) return;
+  if (!destino.id) destino.id = 'contenido';
+  if (!destino.hasAttribute('tabindex')) destino.setAttribute('tabindex', '-1');
+  destino.classList.add('skip-target');
+
+  const link = document.createElement('a');
+  link.className = 'skip-link';
+  link.href = `#${destino.id}`;
+  link.textContent = 'Saltar al contenido';
+  document.body.prepend(link);
 }
 
 function irACuenta() {
@@ -284,6 +307,33 @@ document.addEventListener('click', (e) => {
   if (!menu || !menu.classList.contains('open')) return;
   if (e.target.closest('#settings-menu')) return;
   cerrarSettingsMenu();
+});
+
+/* ── Esc y Tab en los dos desplegables (ajustes y hamburguesa) ──────
+   Esc cierra el que esté abierto y devuelve el foco a su botón (así
+   quien usa teclado no queda "perdido" en la página). Si el foco sale
+   del menú con Tab, el menú se cierra solo, igual que al tocar afuera. */
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  const menu = document.getElementById('settings-menu');
+  if (menu?.classList.contains('open')) {
+    cerrarSettingsMenu();
+    document.getElementById('settings-btn')?.focus();
+    return;
+  }
+  const nav = document.getElementById('topbar-nav');
+  if (nav?.classList.contains('mobile-open')) {
+    cerrarMobileNav();
+    document.getElementById('hamburger-btn')?.focus();
+  }
+});
+
+document.addEventListener('focusin', (e) => {
+  const menu = document.getElementById('settings-menu');
+  if (menu?.classList.contains('open') && !menu.contains(e.target)) cerrarSettingsMenu();
+  const nav = document.getElementById('topbar-nav');
+  if (nav?.classList.contains('mobile-open') && !nav.contains(e.target)
+      && !e.target.closest?.('#hamburger-btn')) cerrarMobileNav();
 });
 
 window.irACuentaUI          = irACuenta;

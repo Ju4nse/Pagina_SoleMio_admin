@@ -4,7 +4,7 @@
    de vuelta a login.html
    ================================================================ */
 import { sb, esAdmin }        from './supabase-client.js';
-import { ICON, initTheme, toggleTheme, hexDeColor, cargarColoresPersonalizados, guardarColorPersonalizado } from './theme.js';
+import { ICON, initTheme, toggleTheme, hexDeColor, cargarColoresPersonalizados, guardarColorPersonalizado, abrirModal, cerrarModal } from './theme.js';
 import { initCarritoUI, agregarAlCarrito, combinarVariantesConTexto } from './carrito.js';
 import { renderTopbar }       from './topbar.js';
 import { renderFooter }       from './footer.js';
@@ -211,11 +211,12 @@ function renderGaleria() {
 
   return `
     <div class="product-photo-wrap">
-      <div class="product-photo" onclick="abrirZoomUI()" title="Ver más grande"
+      <!-- <button>, no <div>: se alcanza con Tab y abre con Enter/Espacio. -->
+      <button type="button" class="product-photo" onclick="abrirZoomUI()" aria-label="Ver foto más grande"
            ontouchstart="onGaleriaTouchStartUI(event)" ontouchend="onGaleriaTouchEndUI(event)">
         <img src="${url}" alt=""
              onerror="this.closest('.product-photo-wrap').style.display='none'; document.getElementById('galeria-fallback').style.display='flex'">
-      </div>
+      </button>
       ${multiple ? `
         <button type="button" class="galeria-flecha galeria-flecha-izq" onclick="event.stopPropagation();moverGaleriaUI(-1)" aria-label="Foto anterior">
           <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
@@ -226,15 +227,29 @@ function renderGaleria() {
     </div>
     <div class="view-img-ph" id="galeria-fallback" style="display:none">${ICON.shoe}</div>
     ${multiple ? `
-      <div class="galeria-dots">
-        ${fotosProducto.map((_, i) => `<span class="galeria-dot ${i === indiceFotoActual ? 'activo' : ''}" onclick="irAFotoUI(${i})"></span>`).join('')}
+      <div class="galeria-dots" role="group" aria-label="Elegir foto">
+        ${fotosProducto.map((_, i) => `<button type="button" class="galeria-dot ${i === indiceFotoActual ? 'activo' : ''}" data-idx="${i}"
+            onclick="irAFotoUI(${i})" aria-label="Foto ${i + 1} de ${fotosProducto.length}"${i === indiceFotoActual ? ' aria-current="true"' : ''}></button>`).join('')}
       </div>` : ''}
   `;
 }
 
 function actualizarGaleria() {
   const container = document.getElementById('galeria-container');
-  if (container) container.innerHTML = renderGaleria();
+  if (container) {
+    // La galería se vuelve a dibujar entera: si el foco estaba en una
+    // flecha o en un puntito (usando el teclado), se devuelve al botón
+    // equivalente del HTML nuevo — si no, se perdería en cada cambio.
+    const enfocado = document.activeElement;
+    let selector = null;
+    if (enfocado && container.contains(enfocado)) {
+      if (enfocado.classList.contains('galeria-flecha-izq'))      selector = '.galeria-flecha-izq';
+      else if (enfocado.classList.contains('galeria-flecha-der')) selector = '.galeria-flecha-der';
+      else if (enfocado.classList.contains('galeria-dot'))        selector = `.galeria-dot[data-idx="${indiceFotoActual}"]`;
+    }
+    container.innerHTML = renderGaleria();
+    if (selector) container.querySelector(selector)?.focus();
+  }
   if (zoomAbierto) renderZoomModal();
 }
 
@@ -268,6 +283,7 @@ function abrirZoom() {
 
 function cerrarZoom() {
   zoomAbierto = false;
+  cerrarModal('zoo');
   const container = document.getElementById('modal-zoom');
   if (container) container.innerHTML = '';
 }
@@ -279,8 +295,10 @@ function renderZoomModal() {
   const url      = fotosProducto[indiceFotoActual];
   const multiple = fotosProducto.length > 1;
 
-  container.innerHTML = `
-    <div class="zoom-overlay" id="zoo" onclick="if(event.target.id==='zoo') cerrarZoomUI()">
+  // El <dialog> se crea una sola vez al abrir; al pasar de foto solo
+  // se reemplaza lo de adentro (si se recreara, se cerraría y volvería
+  // a abrir el modal en cada flecha, perdiendo el foco).
+  const contenido = `
       <button type="button" class="zoom-cerrar" onclick="cerrarZoomUI()" aria-label="Cerrar">✕</button>
       ${multiple ? `
         <button type="button" class="zoom-flecha zoom-flecha-izq" onclick="moverGaleriaUI(-1)" aria-label="Foto anterior">
@@ -293,12 +311,29 @@ function renderZoomModal() {
           <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
         </button>
         <div class="zoom-contador">${indiceFotoActual + 1} / ${fotosProducto.length}</div>` : ''}
-    </div>`;
+`;
+
+  const existente = document.getElementById('zoo');
+  if (existente) {
+    // Si se pasó de foto con una flecha, el foco vuelve a esa flecha
+    // (el botón viejo se reemplaza y si no el foco se perdería).
+    const enfocado = document.activeElement;
+    const flecha = enfocado?.classList.contains('zoom-flecha-izq') ? '.zoom-flecha-izq'
+                 : enfocado?.classList.contains('zoom-flecha-der') ? '.zoom-flecha-der'
+                 : null;
+    existente.innerHTML = contenido;
+    if (flecha) existente.querySelector(flecha)?.focus();
+    return;
+  }
+
+  container.innerHTML = `
+    <dialog class="zoom-overlay" id="zoo" aria-label="Foto ampliada" onclick="if(event.target.id==='zoo') cerrarZoomUI()">${contenido}</dialog>`;
+  abrirModal(document.getElementById('zoo'), cerrarZoom);
 }
 
 document.addEventListener('keydown', (event) => {
   if (!zoomAbierto) return;
-  if (event.key === 'Escape')     cerrarZoom();
+  // Esc lo maneja el <dialog> nativo (ver abrirModal en theme.js).
   if (event.key === 'ArrowLeft')  moverGaleria(-1);
   if (event.key === 'ArrowRight') moverGaleria(1);
 });
@@ -391,9 +426,9 @@ function renderSelectorCompra() {
         </div>` : ''}
       <div class="selector-compra-actions">
         <div class="qty-stepper">
-          <button type="button" class="btn-qty" onclick="cambiarCantidadSelectorUI(-1)">−</button>
-          <span id="selector-cantidad">${cantidadSel}</span>
-          <button type="button" class="btn-qty" onclick="cambiarCantidadSelectorUI(1)">+</button>
+          <button type="button" class="btn-qty" onclick="cambiarCantidadSelectorUI(-1)" aria-label="Restar una unidad">−</button>
+          <span id="selector-cantidad" aria-live="polite" aria-atomic="true">${cantidadSel}</span>
+          <button type="button" class="btn-qty" onclick="cambiarCantidadSelectorUI(1)" aria-label="Sumar una unidad">+</button>
         </div>
         <button type="button" class="btn primary" onclick="agregarAlCarritoDesdeProductoUI()">Agregar al carrito</button>
       </div>
@@ -1344,31 +1379,31 @@ async function openProdModal() {
   categoriasModalState = (p?.categoria || '').split(',').map(c => c.trim()).filter(Boolean);
 
   document.getElementById('modal-prod').innerHTML = `
-    <div class="modal-overlay" id="mpo" onclick="if(event.target.id==='mpo') closeProdModal()">
+    <dialog class="modal-overlay" id="mpo" aria-labelledby="mpo-titulo" onclick="if(event.target.id==='mpo') closeProdModal()">
       <div class="modal prod-modal-grande">
-        <div class="modal-title">${ICON.edit} Editar producto</div>
+        <div class="modal-title" id="mpo-titulo">${ICON.edit} Editar producto</div>
         <div class="prod-modal-body">
         <div class="prod-modal-form">
 
         <div class="field">
-          <label>Nombre</label>
+          <label for="p-nombre">Nombre</label>
           <input id="p-nombre" type="text" value="${p?.nombre || ''}">
         </div>
         <div class="field-row">
           <div class="field">
-            <label>Marca</label>
+            <label for="p-marca">Marca</label>
             <input id="p-marca" type="text" value="${p?.marca || ''}">
           </div>
           <div class="field">
-            <label>Precio ($)</label>
+            <label for="p-precio">Precio ($)</label>
             <input id="p-precio" type="number" value="${p?.precio || ''}">
           </div>
         </div>
         <div class="field">
-          <label>Categorías
+          <span class="field-label" id="p-categorias-titulo">Categorías
             <span style="font-size:.72rem;color:var(--text-3);font-weight:400"> — podés elegir más de una</span>
-          </label>
-          <div class="selector-compra" id="categoria-chips-picker" style="margin:0"></div>
+          </span>
+          <div class="selector-compra" id="categoria-chips-picker" role="group" aria-labelledby="p-categorias-titulo" style="margin:0"></div>
           <div style="display:flex; gap:0.4rem; align-items:center; margin-top:0.5rem;">
             <input type="text" id="nueva-categoria-nombre" placeholder="Crear categoría nueva…" style="flex:1; min-width:120px;" onkeydown="if(event.key==='Enter'){event.preventDefault();agregarCategoriaNuevaUI();}">
             <button type="button" class="btn sm primary" onclick="agregarCategoriaNuevaUI()" style="flex-shrink:0;">
@@ -1454,13 +1489,13 @@ async function openProdModal() {
 
         <div class="field-row">
           <div class="field">
-            <label>Cantidad total en stock</label>
+            <label for="p-num-stock">Cantidad total en stock</label>
             <input id="p-num-stock" type="number" min="0" placeholder="0"
               value="${p?.num_stock ?? ''}"
               oninput="actualizarBadgeStock(this.value)">
           </div>
           <div class="field">
-            <label>Estado</label>
+            <span class="field-label">Estado</span>
             <div id="p-stock-badge" style="padding:.5rem .75rem;border:1px solid var(--border-md);border-radius:var(--radius);background:var(--bg);font-size:.85rem;display:flex;align-items:center;gap:.4rem">
               ${(p?.num_stock ?? 0) > 0
                 ? `<span style="color:var(--green)">● En stock (${p?.num_stock})</span>`
@@ -1498,7 +1533,7 @@ async function openProdModal() {
         </div>
 
         <div class="field">
-          <label>Foto custom
+          <label for="p-imagen-custom">Foto custom
             <span style="font-size:.72rem;color:var(--text-3);font-weight:400">
               — reemplaza la foto del scraper en el catálogo
             </span>
@@ -1510,7 +1545,7 @@ async function openProdModal() {
             : ''}
         </div>
         <div class="field">
-          <label>Foto del scraper
+          <label for="p-imagen-scraper">Foto del scraper
             <span style="font-size:.72rem;color:var(--text-3);font-weight:400">
               — la trae el script automáticamente
             </span>
@@ -1556,13 +1591,14 @@ async function openProdModal() {
           <button class="btn primary" onclick="saveProd()">${ICON.check} Guardar</button>
         </div>
       </div>
-    </div>`;
+    </dialog>`;
 
   renderCategoriaChipsPicker();
   renderListaColoresModal();
   renderListaTallesModal();
   renderVariantesGrid();
   renderListaFotosModal();
+  abrirModal(document.getElementById('mpo'), closeProdModal);
   cargarFotosModal(p?.id);
 
   // Si hay filas cargadas en producto_talles, son la fuente de verdad
@@ -1621,6 +1657,7 @@ async function openProdModal() {
 }
 
 function closeProdModal() {
+  cerrarModal('mpo');
   document.getElementById('modal-prod').innerHTML = '';
 }
 

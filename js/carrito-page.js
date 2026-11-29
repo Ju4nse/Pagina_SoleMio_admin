@@ -6,7 +6,8 @@
    falta sesión: funciona igual para invitados y para admin.
    ================================================================ */
 import { sb, esAdmin } from './supabase-client.js';
-import { ICON, initTheme, toggleTheme, hexDeColor } from './theme.js';
+import { ICON, initTheme, toggleTheme, hexDeColor, anunciar, redibujarConFoco } from './theme.js';
+import { esc } from './html.js';
 import {
   leerCarrito, quitarItem, cambiarCantidad, totalCarrito,
   enviarPedidoSupabase, actualizarBadge, fmtARS,
@@ -158,14 +159,16 @@ function elegirColorItem(idx, color) {
 function render() {
   const root = document.getElementById('carrito-page-root');
   if (!root) return;
-  root.innerHTML = vista === 'listo' ? renderListo() : renderCarrito(leerCarrito());
+  // Si el foco estaba en un − / +, vuelve al mismo botón; si el producto
+  // se quitó, va al título de la página.
+  redibujarConFoco(root, vista === 'listo' ? renderListo() : renderCarrito(leerCarrito()), '.carrito-page-title');
   actualizarBadge();
 }
 
 function renderCarrito(items) {
   if (!items.length) {
     return `
-      <h1 class="carrito-page-title">Tu pedido</h1>
+      <h1 class="carrito-page-title" tabindex="-1">Tu pedido</h1>
       <div class="carrito-vacio" style="margin-top:2rem">
         Todavía no agregaste productos a tu pedido.<br>
         <a class="btn primary" href="catalogo.html" style="margin-top:1rem;display:inline-flex">Ir al catálogo</a>
@@ -173,7 +176,7 @@ function renderCarrito(items) {
   }
 
   return `
-    <h1 class="carrito-page-title">Tu pedido</h1>
+    <h1 class="carrito-page-title" tabindex="-1">Tu pedido</h1>
     <div class="carrito-page-grid">
       <div class="carrito-items">
         ${items.map((it, idx) => `
@@ -182,23 +185,26 @@ function renderCarrito(items) {
               <a class="carrito-item-link" href="producto.html?id=${encodeURIComponent(it.productoId)}" title="Ver producto">
                 <div class="carrito-item-img">
                   ${it.imagen
-                    ? `<img src="${it.imagen}" alt="${it.nombre}"
+                    ? `<img src="${esc(it.imagen)}" alt="${esc(it.nombre)}"
                          onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
                        <div class="carrito-item-img-ph" style="display:none">${ICON.shoe}</div>`
                     : `<div class="carrito-item-img-ph">${ICON.shoe}</div>`}
                 </div>
                 <div class="carrito-item-info">
-                  <div class="carrito-item-nombre">${it.nombre}</div>
-                  <div class="carrito-item-attrs">${[it.talle, it.color].filter(Boolean).join(' · ') || '&nbsp;'}</div>
+                  <div class="carrito-item-nombre">${esc(it.nombre)}</div>
+                  <div class="carrito-item-attrs">${[it.talle, it.color].filter(Boolean).map(esc).join(' · ') || '&nbsp;'}</div>
                   <div class="carrito-item-precio">${fmtARS(it.precioUnitario)} c/u</div>
                 </div>
               </a>
               <div class="carrito-item-qty">
-                <button type="button" class="btn-qty" onclick="cambiarCantidadUI(${idx},-1)">−</button>
+                <button type="button" class="btn-qty" onclick="cambiarCantidadUI(${idx},-1)"
+                        aria-label="Restar una unidad de ${esc(it.nombre)}" data-foco="menos-${idx}">−</button>
                 <span>${it.cantidad}</span>
-                <button type="button" class="btn-qty" onclick="cambiarCantidadUI(${idx},1)">+</button>
+                <button type="button" class="btn-qty" onclick="cambiarCantidadUI(${idx},1)"
+                        aria-label="Sumar una unidad de ${esc(it.nombre)}" data-foco="mas-${idx}">+</button>
               </div>
-              <button type="button" class="btn-quitar-item" onclick="quitarItemUI(${idx})" title="Quitar">✕</button>
+              <button type="button" class="btn-quitar-item" onclick="quitarItemUI(${idx})"
+                      aria-label="Quitar ${esc(it.nombre)} del pedido" title="Quitar" data-foco="quitar-${idx}">✕</button>
             </div>
             ${renderSelectorItem(it, idx)}
           </div>
@@ -219,15 +225,15 @@ function renderCarrito(items) {
         <form onsubmit="return enviarPedidoUI(event)" novalidate>
           <p class="campos-obligatorios-nota">Los campos marcados con <span class="campo-obligatorio">*</span> son obligatorios.</p>
           <div class="field">
-            <label>Nombre <span class="campo-obligatorio">*</span></label>
+            <label for="chk-nombre">Nombre <span class="campo-obligatorio">*</span></label>
             <input id="chk-nombre" type="text" required autocomplete="name">
           </div>
           <div class="field">
-            <label>WhatsApp / teléfono <span class="campo-obligatorio">*</span></label>
+            <label for="chk-telefono">WhatsApp / teléfono <span class="campo-obligatorio">*</span></label>
             <input id="chk-telefono" type="tel" required autocomplete="tel" placeholder="Ej: 2494 123456">
           </div>
           <div class="field">
-            <label>Nota (opcional)</label>
+            <label for="chk-nota">Nota (opcional)</label>
             <textarea id="chk-nota" placeholder="Alguna aclaración para tu pedido…"></textarea>
           </div>
           <div class="carrito-total">
@@ -268,11 +274,15 @@ function renderListo() {
 
 function cambiarCantidadUI(idx, delta) {
   cambiarCantidad(idx, delta);
+  const it = leerCarrito()[idx];
+  if (it) anunciar(`${it.nombre}: cantidad ${it.cantidad}`);
   render();
 }
 
 function quitarItemUI(idx) {
+  const nombre = leerCarrito()[idx]?.nombre;
   quitarItem(idx);
+  if (nombre) anunciar(`${nombre}: quitado del pedido`);
   render();
 }
 
