@@ -67,7 +67,7 @@ function renderBuscador(mensaje) {
       ${mensaje ? `<p style="font-size:0.85rem;color:var(--text-2);margin-top:-0.5rem">${mensaje}</p>` : ''}
       <form onsubmit="return buscarPedidoUI(event)" novalidate>
         <div class="field">
-          <label>Código del pedido</label>
+          <label for="pe-codigo">Código del pedido</label>
           <input id="pe-codigo" type="text" required placeholder="El código que te dimos al confirmarlo">
         </div>
         <div id="pe-error" class="carrito-error" style="display:none"></div>

@@ -640,9 +640,12 @@
 }
 
 .search-wrap input:focus {
-  outline: none;
   border-color: var(--primary);
   box-shadow: 0 0 0 3px var(--primary-soft);
+}
+.search-wrap input:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
 }
 
 select {
@@ -656,7 +659,8 @@ select {
   transition: var(--trans);
 }
 
-select:focus { outline: none; border-color: var(--primary); }
+select:focus { border-color: var(--primary); }
+select:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
 
 /* ── MARCA ACTIVA — remarca qué marca se está mostrando en el
    catálogo, para que no quede escondido dentro del desplegable
@@ -944,16 +948,47 @@ select:focus { outline: none; border-color: var(--primary); }
 .badge.info      { background: var(--blue-bg); color: var(--blue); }
 
 /* ── MODAL ───────────────────────────────────────────────────── */
+/* .modal-overlay es un <dialog> abierto con showModal() (ver
+   abrirModal en theme.js). Ocupa toda la pantalla y hace de fondo
+   oscuro; el cuadro blanco es el .modal de adentro. Así un clic en lo
+   oscuro tiene como target al propio <dialog> y cierra el modal.
+   Se resetean los estilos que el navegador le pone a <dialog>
+   (centrado, tamaño máximo, borde, fondo, padding). */
 .modal-overlay {
   position: fixed;
   inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  color: inherit;
   background: var(--overlay);
-  display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 100;
   padding: 1rem;
   animation: fadein 0.15s ease;
+  /* Bloqueo de scroll SIN tocar el <body>: el <dialog> es un
+     contenedor de scroll que no deja pasar el gesto a la página de
+     atrás. Reemplaza al viejo body.modal-abierto-lock (overflow:hidden
+     en el body hacía saltar la página y rompía position:sticky). */
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+/* display solo con [open]: si no, pisaría el display:none del
+   <dialog> cerrado. */
+.modal-overlay[open] { display: flex; }
+
+/* El fondo oscuro ya lo pinta el propio <dialog>. El ::backdrop queda
+   transparente, pero también contiene el scroll (no es contenedor de
+   scroll por defecto, por eso el overflow:hidden). */
+.modal-overlay::backdrop,
+.zoom-overlay::backdrop {
+  background: transparent;
+  overflow: hidden;
+  overscroll-behavior: contain;
 }
 
 @keyframes fadein {
@@ -971,6 +1006,10 @@ select:focus { outline: none; border-color: var(--primary); }
   max-width: 500px;
   max-height: 90vh;
   overflow-y: auto;
+  /* Al llegar al final del contenido, el scroll no sigue a la página
+     de atrás (anda en todos los navegadores cuando el cuadro tiene
+     scroll propio). */
+  overscroll-behavior: contain;
   animation: modalslideup 0.18s ease;
 }
 
@@ -1638,8 +1677,39 @@ select:focus { outline: none; border-color: var(--primary); }
 /* ── CARRITO — drawer lateral (ícono de la topbar) ───────────────
    Se abre desde cualquier página sin navegar: franja angosta a la
    derecha, alto completo, para ver rápido qué hay en el pedido. ── */
-.carrito-drawer-overlay {
+/* <dialog> que envuelve overlay + panel (ver asegurarDrawer en
+   carrito.js): pantalla completa y transparente, sin los estilos por
+   defecto del <dialog>. El scroll de la página de atrás se contiene
+   acá (overscroll-behavior), no con overflow:hidden en el <body>. */
+.carrito-drawer-dialog {
   position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+.carrito-drawer-dialog::backdrop {
+  background: transparent;
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+.carrito-drawer .carrito-body { overscroll-behavior: contain; }
+
+/* absolute (no fixed) dentro del <dialog>: cubre lo mismo porque el
+   <dialog> ya ocupa toda la pantalla, pero así el scroll de la rueda
+   sobre lo oscuro "sube" al <dialog> (que lo frena con
+   overscroll-behavior). Con fixed, el scroll saltaba directo a la
+   página de atrás. */
+.carrito-drawer-overlay {
+  position: absolute;
   inset: 0;
   background: var(--overlay);
   z-index: 300;
@@ -1654,7 +1724,7 @@ select:focus { outline: none; border-color: var(--primary); }
 }
 
 .carrito-drawer {
-  position: fixed;
+  position: absolute; /* ver .carrito-drawer-overlay */
   top: 0;
   right: 0;
   bottom: 0;
@@ -1714,11 +1784,7 @@ select:focus { outline: none; border-color: var(--primary); }
 
 .carrito-drawer-botones .btn { flex: 1; }
 
-body.carrito-drawer-lock { overflow: hidden; }
 
-/* Igual que arriba pero para cualquier modal (.modal-overlay) del
-   sitio — ver initModalScrollLock en theme.js. */
-body.modal-abierto-lock { overflow: hidden; }
 
 @media (max-width: 480px) {
   .carrito-drawer { width: 100vw; }

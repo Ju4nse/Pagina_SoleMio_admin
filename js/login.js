@@ -119,14 +119,25 @@ async function doGuestLogin() {
 }
 
 function togglePass() {
-  const input = document.getElementById('login-pass');
-  input.type  = input.type === 'password' ? 'text' : 'password';
+  const input   = document.getElementById('login-pass');
+  const visible = input.type === 'password';
+  input.type    = visible ? 'text' : 'password';
+  // aria-pressed le dice al lector de pantalla si la contraseña está
+  // a la vista (el nombre del botón queda fijo: "Mostrar contraseña").
+  document.querySelector('.toggle-pass')?.setAttribute('aria-pressed', String(visible));
 }
 
 /* ── INIT ──────────────────────────────────────────────────────── */
 
 async function init() {
   initTheme();
+
+  // Enter en cualquier campo o clic en "Ingresar" → submit del <form>.
+  // preventDefault: el login lo hace Supabase, la página no se recarga.
+  document.getElementById('login-form')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    doLogin();
+  });
 
   // Si ya hay una sesión de admin válida, saltear el login
   const { data: { session } } = await sb.auth.getSession();

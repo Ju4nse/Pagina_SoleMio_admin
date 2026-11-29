@@ -317,7 +317,11 @@ textarea  { font-family: inherit; font-size: max(16px, 1rem); } /* <16px hace qu
 /* ── CAMPOS DE FORMULARIO ───────────────────────────────────── */
 .field { margin-bottom: 1.1rem; }
 
-.field label {
+/* .field-label: mismo aspecto que un <label>, para títulos de campo
+   que no rotulan un único input (p. ej. un grupo de chips o un texto
+   de estado) — un <label> sin control asociado no le sirve a nadie. */
+.field label,
+.field .field-label {
   display: block;
   font-size: 0.87rem;
   font-weight: 500;
@@ -341,10 +345,54 @@ textarea  { font-family: inherit; font-size: max(16px, 1rem); } /* <16px hace qu
 .field input:focus,
 .field select:focus,
 .field textarea:focus {
-  outline: none;
   border-color: var(--primary);
   box-shadow: 0 0 0 3px var(--primary-soft);
 }
+
+/* Contorno de foco visible (antes había outline:none y solo cambiaba
+   el borde de 1px — con teclado casi no se veía dónde estabas).
+   :focus-visible: en los campos de texto aparece siempre al enfocarlos;
+   en botones y selects, solo cuando se llega con el teclado. */
+.field input:focus-visible,
+.field select:focus-visible,
+.field textarea:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+/* Mismo contorno para todo lo que se puede enfocar. :where() le da
+   especificidad 0, así cualquier componente que defina su propio
+   contorno de foco lo sigue pisando. */
+:where(a, button, select, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* El destino de "Saltar al contenido" recibe el foco solo para que
+   la página se mueva ahí; no hace falta marcarlo con un contorno. */
+.skip-target:focus { outline: none; }
+/* La topbar es sticky: sin este margen, al saltar al contenido el
+   navegador lo sube hasta el borde y la barra lo tapa (incluido el
+   primer elemento que se enfoca con el siguiente Tab). */
+.skip-target { scroll-margin-top: 7rem; }
+
+/* Link "Saltar al contenido" (ver montarSaltarAlContenido en
+   topbar.js): fuera de la pantalla hasta que se enfoca con Tab. */
+.skip-link {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 1000;
+  padding: 0.6rem 1rem;
+  background: var(--surface);
+  color: var(--text);
+  border: 2px solid var(--primary);
+  border-radius: var(--radius);
+  font-size: 0.85rem;
+  text-decoration: none;
+  transform: translateY(-200%);
+}
+.skip-link:focus { transform: none; }
 
 .field textarea { height: 84px; resize: vertical; }
 

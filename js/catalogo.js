@@ -4,7 +4,7 @@
    de vuelta a login.html
    ================================================================ */
 import { sb, esAdmin }        from './supabase-client.js';
-import { ICON, initTheme, toggleTheme, hexDeColor, cargarColoresPersonalizados, guardarColorPersonalizado } from './theme.js';
+import { ICON, initTheme, toggleTheme, hexDeColor, cargarColoresPersonalizados, guardarColorPersonalizado, abrirModal, cerrarModal } from './theme.js';
 import { initCarritoUI }      from './carrito.js';
 import { renderTarjetaProducto, resolverImagen, marcaLegible } from './tarjeta-producto.js';
 import { renderTopbar }       from './topbar.js';
@@ -1160,31 +1160,31 @@ async function openProdModal(id) {
   categoriasModalState = (p?.categoria || '').split(',').map(c => c.trim()).filter(Boolean);
 
   document.getElementById('modal-prod').innerHTML = `
-    <div class="modal-overlay" id="mpo" onclick="if(event.target.id==='mpo') closeProdModal()">
+    <dialog class="modal-overlay" id="mpo" aria-labelledby="mpo-titulo" onclick="if(event.target.id==='mpo') closeProdModal()">
       <div class="modal prod-modal-grande">
-        <div class="modal-title">${ICON.edit} ${title}</div>
+        <div class="modal-title" id="mpo-titulo">${ICON.edit} ${title}</div>
         <div class="prod-modal-body">
         <div class="prod-modal-form">
 
         <div class="field">
-          <label>Nombre</label>
+          <label for="p-nombre">Nombre</label>
           <input id="p-nombre" type="text" value="${p?.nombre || ''}">
         </div>
         <div class="field-row">
           <div class="field">
-            <label>Marca</label>
+            <label for="p-marca">Marca</label>
             <input id="p-marca" type="text" value="${p?.marca || ''}">
           </div>
           <div class="field">
-            <label>Precio ($)</label>
+            <label for="p-precio">Precio ($)</label>
             <input id="p-precio" type="number" value="${p?.precio || ''}">
           </div>
         </div>
         <div class="field">
-          <label>Categorías
+          <span class="field-label" id="p-categorias-titulo">Categorías
             <span style="font-size:.72rem;color:var(--text-3);font-weight:400"> — podés elegir más de una</span>
-          </label>
-          <div class="selector-compra" id="categoria-chips-picker" style="margin:0"></div>
+          </span>
+          <div class="selector-compra" id="categoria-chips-picker" role="group" aria-labelledby="p-categorias-titulo" style="margin:0"></div>
           <div style="display:flex; gap:0.4rem; align-items:center; margin-top:0.5rem;">
             <input type="text" id="nueva-categoria-nombre" placeholder="Crear categoría nueva…" style="flex:1; min-width:120px;" onkeydown="if(event.key==='Enter'){event.preventDefault();agregarCategoriaNuevaUI();}">
             <button type="button" class="btn sm primary" onclick="agregarCategoriaNuevaUI()" style="flex-shrink:0;">
@@ -1273,13 +1273,13 @@ async function openProdModal(id) {
 
         <div class="field-row">
           <div class="field">
-            <label>Cantidad total en stock</label>
+            <label for="p-num-stock">Cantidad total en stock</label>
             <input id="p-num-stock" type="number" min="0" placeholder="0"
               value="${p?.num_stock ?? ''}"
               oninput="actualizarBadgeStock(this.value)">
           </div>
           <div class="field">
-            <label>Estado</label>
+            <span class="field-label">Estado</span>
             <div id="p-stock-badge" style="padding:.5rem .75rem;border:1px solid var(--border-md);border-radius:var(--radius);background:var(--bg);font-size:.85rem;display:flex;align-items:center;gap:.4rem">
               ${(p?.num_stock ?? 0) > 0
                 ? `<span style="color:var(--green)">● En stock (${p?.num_stock})</span>`
@@ -1317,7 +1317,7 @@ async function openProdModal(id) {
         </div>
 
         <div class="field">
-          <label>Foto custom
+          <label for="p-imagen-custom">Foto custom
             <span style="font-size:.72rem;color:var(--text-3);font-weight:400">
               — reemplaza la foto del scraper en el catálogo
             </span>
@@ -1329,7 +1329,7 @@ async function openProdModal(id) {
             : ''}
         </div>
         <div class="field">
-          <label>Foto del scraper
+          <label for="p-imagen-scraper">Foto del scraper
             <span style="font-size:.72rem;color:var(--text-3);font-weight:400">
               — la trae el script automáticamente
             </span>
@@ -1379,13 +1379,14 @@ async function openProdModal(id) {
           <button class="btn primary" onclick="saveProd()">${ICON.check} Guardar</button>
         </div>
       </div>
-    </div>`;
+    </dialog>`;
 
   renderCategoriaChipsPicker();
   renderListaColoresModal();
   renderListaTallesModal();
   renderVariantesGrid();
   renderListaFotosModal();
+  abrirModal(document.getElementById('mpo'), closeProdModal);
   cargarFotosModal(p?.id);
 
   // Si hay filas cargadas en producto_talles, son la fuente de verdad
@@ -1453,6 +1454,7 @@ function actualizarBadgeStock(val) {
 }
 
 function closeProdModal() {
+  cerrarModal('mpo');
   document.getElementById('modal-prod').innerHTML = '';
 }
 
@@ -1512,9 +1514,9 @@ function openAccountModal() {
   if (!isAdmin()) return;
 
   document.getElementById('modal-account').innerHTML = `
-    <div class="modal-overlay" id="mao" onclick="if(event.target.id==='mao') closeAccountModal()">
+    <dialog class="modal-overlay" id="mao" aria-labelledby="mao-titulo" onclick="if(event.target.id==='mao') closeAccountModal()">
       <div class="modal">
-        <div class="modal-title">
+        <div class="modal-title" id="mao-titulo">
           <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;stroke:var(--text-2)">
             <circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/>
           </svg>
@@ -1522,11 +1524,11 @@ function openAccountModal() {
         </div>
 
         <div class="field">
-          <label>Nueva contraseña</label>
+          <label for="cp-nueva">Nueva contraseña</label>
           <input type="password" id="cp-nueva" placeholder="••••••••" autocomplete="new-password">
         </div>
         <div class="field">
-          <label>Repetir nueva</label>
+          <label for="cp-repetir">Repetir nueva</label>
           <input type="password" id="cp-repetir" placeholder="••••••••" autocomplete="new-password">
         </div>
         <div id="cp-msg" style="font-size:.78rem;min-height:18px"></div>
@@ -1536,10 +1538,12 @@ function openAccountModal() {
           <button class="btn primary" onclick="cambiarPassword()">Actualizar contraseña</button>
         </div>
       </div>
-    </div>`;
+    </dialog>`;
+  abrirModal(document.getElementById('mao'), closeAccountModal);
 }
 
 function closeAccountModal() {
+  cerrarModal('mao');
   document.getElementById('modal-account').innerHTML = '';
 }
 

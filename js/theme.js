@@ -40,27 +40,38 @@ export function initTheme() {
   document.querySelectorAll('.theme-btn-icon').forEach(el => {
     el.innerHTML = saved === 'dark' ? ICON.sun : ICON.moon;
   });
-  initModalScrollLock();
 }
 
-/* Bloquea el scroll del body mientras haya algún modal (.modal-overlay)
-   abierto, para que al scrollear sobre el fondo oscuro no se scrollee
-   a la vez la página de atrás (catálogo, pedidos, etc.). Un solo
-   observer acá cubre todos los modales del sitio (editar producto,
-   pedido, nuevo pedido, cuenta…) sin tener que tocar cada open/close
-   por separado — initTheme() ya se llama una vez en cada página. */
-let modalScrollLockInit = false;
+/* Modales nativos (<dialog> + showModal()). El navegador ya resuelve
+   lo que antes hacíamos a mano o faltaba: deja la página de atrás
+   inerte (ni Tab ni clics llegan), mete el foco adentro, cierra con
+   Esc / gesto "atrás" del celular y devuelve el foco al botón que lo
+   abrió. El scroll de atrás se contiene por CSS (overscroll-behavior,
+   ver .modal-overlay en catalogo.css) — ya NO se pone overflow:hidden
+   en el <body>, que hacía saltar la página y rompía position:sticky.
 
-function initModalScrollLock() {
-  if (modalScrollLockInit) return;
-  modalScrollLockInit = true;
+   abrirModal(dialog, alCerrar): alCerrar es la función de cierre de
+   la página (closeProdModal, cerrarPedido…). Se llama cuando el
+   navegador cierra el diálogo por su cuenta (Esc), para que la página
+   limpie su estado igual que con el botón "Cerrar".
 
-  const actualizar = () => {
-    document.body.classList.toggle('modal-abierto-lock', !!document.querySelector('.modal-overlay, .zoom-overlay'));
-  };
+   cerrarModal(id): cerrar desde código. Va ANTES de vaciar el
+   contenedor, así el navegador devuelve el foco al botón que abrió el
+   modal (si se borra el <dialog> abierto sin cerrarlo, el foco se
+   pierde). El evento 'close' llega después, con el diálogo ya fuera
+   del DOM: el chequeo isConnected evita llamar alCerrar dos veces (y
+   que cierre un modal nuevo abierto en el mismo contenedor). */
+export function abrirModal(dialog, alCerrar) {
+  if (!dialog) return;
+  dialog.addEventListener('close', () => {
+    if (dialog.isConnected) alCerrar();
+  });
+  dialog.showModal();
+}
 
-  new MutationObserver(actualizar).observe(document.body, { childList: true, subtree: true });
-  actualizar();
+export function cerrarModal(id) {
+  const dialog = document.getElementById(id);
+  if (dialog?.open) dialog.close();
 }
 
 export function toggleTheme() {
@@ -139,4 +150,102 @@ export function hexDeColor(nombre) {
   const clave = normalizarColor(nombre);
   if (coloresPersonalizados && coloresPersonalizados[clave]) return coloresPersonalizados[clave];
   return COLOR_MAP[clave] || null;
+}
+
+
+/* ================================================================
+   AVISOS (toasts) ACCESIBLES — usados por carrito.js ("agregado a tu
+   pedido") y pedidos-alertas.js ("nuevo pedido").
+   ================================================================ */
+
+/* Región de anuncios para lectores de pantalla. Tiene que existir
+   desde que carga la página (si se crea recién al mostrar el aviso,
+   muchos lectores no anuncian el primer mensaje). Solo se usa donde el
+   navegador no tiene document.ariaNotify(). */
+let regionAnuncios = null;
+
+function crearRegionAnuncios() {
+  if (regionAnuncios || typeof document.ariaNotify === 'function') return;
+  const titulo = document.createElement('p');
+  titulo.className = 'sr-only';
+  titulo.textContent = 'Anuncios';
+  regionAnuncios = document.createElement('div');
+  regionAnuncios.className = 'sr-only';
+  regionAnuncios.setAttribute('aria-live', 'polite');
+  document.body.append(titulo, regionAnuncios);
+}
+
+if (document.body) crearRegionAnuncios();
+else document.addEventListener('DOMContentLoaded', crearRegionAnuncios);
+
+/* Anuncia un texto (solo el texto visible del aviso, sin los nombres
+   de los botones; si el aviso tiene acciones, se agrega "Acciones
+   disponibles" al final). */
+export function anunciar(texto) {
+  if (typeof document.ariaNotify === 'function') {
+    document.ariaNotify(texto);
+    return;
+  }
+  crearRegionAnuncios();
+  // Vaciar y volver a escribir: si el texto es igual al anterior
+  // (mismo producto dos veces), igual se vuelve a anunciar.
+  regionAnuncios.textContent = '';
+  setTimeout(() => { regionAnuncios.textContent = texto; }, 50);
+}
+
+/* Marca el contenedor de avisos como región con nombre, para que un
+   lector de pantalla lo encuentre siempre en el mismo lugar. */
+export function prepararContenedorAvisos(contenedor, nombre) {
+  if (!contenedor || contenedor.hasAttribute('role')) return;
+  contenedor.setAttribute('role', 'region');
+  contenedor.setAttribute('aria-label', nombre);
+}
+
+/* Cierre automático que NO cierra mientras el mouse está encima o el
+   foco está adentro del aviso (si no, desaparece justo cuando alguien
+   va a tocar "Ver pedido"): reintenta un poco después. */
+export function autoCerrarAviso(el, ms, cerrar) {
+  const intentar = () => {
+    if (!el.isConnected || !el.classList.contains('open')) return;
+    if (el.matches(':hover') || el.contains(document.activeElement)) {
+      setTimeout(intentar, 1500);
+      return;
+    }
+    cerrar();
+  };
+  setTimeout(intentar, ms);
+}
+
+/* Saca un aviso con su animación. Si el foco estaba adentro (se cerró
+   con el teclado), pasa al botón de cerrar del siguiente aviso
+   abierto, o si no queda ninguno, al botón de respaldo (el ícono del
+   carrito o la campanita) — así el foco nunca se pierde. */
+export function quitarAviso(el, selectorRespaldo) {
+  if (!el) return;
+  const teniaFoco = el.contains(document.activeElement);
+  el.classList.remove('open');
+  if (teniaFoco) {
+    const siguiente = [...(el.parentElement?.children || [])]
+      .find(t => t !== el && t.classList.contains('open'));
+    (siguiente?.querySelector('.carrito-toast-cerrar') || document.querySelector(selectorRespaldo))?.focus();
+  }
+  setTimeout(() => el.remove(), 200);
+}
+
+
+/* Re-dibuja un contenedor (innerHTML) sin perder el foco del teclado.
+   Los botones que lo necesitan llevan data-foco="<clave única>"; si el
+   foco estaba en uno, vuelve al botón con la misma clave en el HTML
+   nuevo. Si ya no existe (p. ej. se quitó el producto), va a
+   `respaldo` (selector), para que el foco nunca caiga al <body>. */
+export function redibujarConFoco(contenedor, html, respaldo) {
+  if (!contenedor) return;
+  const clave = contenedor.contains(document.activeElement)
+    ? document.activeElement.dataset?.foco
+    : null;
+  contenedor.innerHTML = html;
+  if (!clave) return;
+  const destino = contenedor.querySelector(`[data-foco="${CSS.escape(clave)}"]`)
+    || (respaldo && document.querySelector(respaldo));
+  destino?.focus();
 }
