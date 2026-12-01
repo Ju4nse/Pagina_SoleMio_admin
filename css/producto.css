@@ -268,75 +268,9 @@
   border-bottom: 1px solid var(--border);
 }
 
-/* ── TAGS DE ATRIBUTOS ───────────────────────────────────────── */
-.attr-group {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-bottom: 1.35rem;
-}
-
-.attr-label {
-  font-size: 0.93rem;
-  color: var(--text-2);
-  margin-right: 0.15rem;
-  flex-basis: 100%;
-}
-.attr-label strong { color: var(--text); font-weight: 500; }
-
-/* Talles: cajitas de 44px, fáciles de tocar y de comparar de un vistazo */
-.talle-chip {
-  min-width: 48px;
-  min-height: 44px;
-  padding: 0.4rem 0.75rem;
-  font-size: 0.95rem;
-  font-variant-numeric: tabular-nums;
-  color: var(--text);
-  background: var(--surface);
-  border: 1px solid var(--border-md);
-  border-radius: var(--radius);
-}
-.talle-chip:hover { border-color: var(--text); }
-.talle-chip.selected,
-.selector-compra .talle-chip.selected {
-  background: var(--text);
-  border-color: var(--text);
-  color: var(--bg);
-}
-
-/* circulito de color */
-.color-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-height: 44px;
-  font-size: 0.93rem;
-  color: var(--text);
-  background: var(--surface);
-  border: 1px solid var(--border-md);
-  padding: 0.3rem 0.9rem 0.3rem 0.55rem;
-  border-radius: 99px;
-}
-.color-tag:hover { border-color: var(--text); }
-.selector-compra .color-tag.selected {
-  border-color: var(--text);
-  box-shadow: inset 0 0 0 1px var(--text);
-  background: var(--surface);
-  color: var(--text);
-}
-
-.color-dot {
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  border: 1px solid var(--border-md);
-  flex-shrink: 0;
-}
-
-.color-dot-generic {
-  background: repeating-linear-gradient(45deg, var(--surface2), var(--surface2) 3px, var(--border-md) 3px, var(--border-md) 4px);
-}
+/* Talles, colores y puntitos de color: viven en catalogo.css, porque
+   el selector de talle de las tarjetas también los usa en el catálogo
+   y en el inicio, que no cargan este archivo. */
 
 /* ── ACCIONES ────────────────────────────────────────────────── */
 .product-actions {
